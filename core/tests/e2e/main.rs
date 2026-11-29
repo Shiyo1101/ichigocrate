@@ -7,6 +7,7 @@
 mod common;
 mod driver;
 mod star_catch;
+mod tug;
 
 /// 操作用の道具 ([`driver::Game`]) 自身のテスト。
 mod driver_tests {
