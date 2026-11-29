@@ -189,3 +189,18 @@ fn poke_peek_pcg() {
     assert_eq!(vram_line(&m, 1), "170");
     assert_eq!(vram_line(&m, 2), "85");
 }
+
+/// FILES は、短いプログラム (32 バイト未満) のスロットにも先頭行を出す。
+/// 実機の SAVE はフラッシュの 1 セクタ全体を書くので、FILES はどのスロットでも
+/// 32 バイト読めて先頭行を表示する (IchigoJam_P/src/storage.h, basic.h command_files)。
+/// 表示するのは行番号を除いた中身 (`put_str(p + 3)`)。
+#[test]
+fn files_shows_first_line_of_short_program() {
+    let mut m = Machine::new();
+    m.set_storage(Box::new(MemStore::default()));
+    let _ = exec_line(&mut m, "10 ?1");
+    let _ = exec_line(&mut m, "SAVE 1");
+    let _ = exec_line(&mut m, "CLS");
+    let _ = exec_line(&mut m, "FILES 1,1");
+    assert_eq!(vram_line(&m, 0), "1 ?1");
+}
