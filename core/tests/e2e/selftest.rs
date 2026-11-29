@@ -19,6 +19,11 @@
 //! | 22 | `#800` は配列 `[0]` の下位バイト | ram.h の配置 (#800 VAR) |
 //! | 23-26 | `LET [1],1,2,3` で配列へ続けて代入 (変数は `LET A,5` の 1 つだけ。`LET A,1,2` は Syntax error)、配列、`CLV` / `CLEAR` で変数と配列が 0 | basic.h command_let / command_clv |
 //! | 27 | `RND(10)` は 0〜9 | basic.h `IJB_random` |
+//! | 28 | `SCR` / `VPEEK` は画面の文字、`POS(1)` / `POS(2)` はカーソルの列 / 行 | basic.h TOKEN_SCR / TOKEN_POS |
+//! | 29 | `LINE()` は実行中の行番号 | basic.h TOKEN_LINE |
+//! | 30 | `LEFT RIGHT UP DOWN SPACE` は 28〜32 | basic.h TOKEN_LEFT ほか |
+//! | 31 | `BEEP` の直後の `SOUND()` は 1 (鳴っている) | basic.h TOKEN_SOUND |
+//! | 32 | `@ラベル` へ `GSB` で飛び、`RTN` で戻る | basic.h command_gosub / list_findLabel |
 
 use ichigocrate_core::BasicError;
 

@@ -200,3 +200,76 @@ pub fn match_keyword(src: &[u8], start: usize, expr_mode: bool) -> Option<(u16, 
     }
     None
 }
+
+/// 1 行に現れる予約語のトークンを、現れた順に返す (E2E の網羅チェック用)。
+///
+/// 照合は [`match_keyword`] で行う (式の中かどうかは区別しない)。
+/// - 文字列リテラル (`"…"`) の中は読まない (`"` 自体は [`TOKEN_STRING`] として返す)
+/// - `REM` と `'` より後ろは読まない
+/// - 数値 (10 進、`#` の 16 進、`` ` `` の 2 進) は読み飛ばす
+/// - 予約語でない文字 (変数名など) は 1 文字ずつ飛ばす
+pub fn keywords_in_line(line: &[u8]) -> Vec<u16> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < line.len() {
+        let c = line[i];
+        if c == b' ' || c == b':' {
+            i += 1;
+        } else if c.is_ascii_digit() {
+            i = skip_while(line, i, |c| c.is_ascii_digit());
+        } else if c == b'#' {
+            i = skip_while(line, i + 1, |c| c.is_ascii_hexdigit());
+        } else if c == b'`' {
+            i = skip_while(line, i + 1, |c| c == b'0' || c == b'1');
+        } else if let Some((code, end)) = match_keyword(line, i, false) {
+            out.push(code);
+            if code == TOKEN_REM_1 || code == TOKEN_REM_2 {
+                break;
+            }
+            i = if code == TOKEN_STRING {
+                skip_while(line, end, |c| c != b'"') + 1
+            } else {
+                end
+            };
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+fn skip_while(line: &[u8], mut i: usize, f: impl Fn(u8) -> bool) -> usize {
+    while i < line.len() && f(line[i]) {
+        i += 1;
+    }
+    i
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keywords_skip_string_and_rem() {
+        assert_eq!(
+            keywords_in_line(b"10 ?\"GOTO\":REM PRINT"),
+            [TOKEN_PRINT_1, TOKEN_STRING, TOKEN_REM_1]
+        );
+        assert_eq!(keywords_in_line(b"20 'LIST"), [TOKEN_REM_2]);
+    }
+
+    #[test]
+    fn keywords_split_glued_words() {
+        assert_eq!(
+            keywords_in_line(b"FOR I=0TOK"),
+            [TOKEN_FOR, TOKEN_EQ, TOKEN_TO]
+        );
+        assert_eq!(keywords_in_line(b"LC X,21"), [TOKEN_LOCATE_1, TOKEN_COMMA]);
+    }
+
+    #[test]
+    fn keywords_skip_numbers() {
+        // #ABC の C や `101 の 1 を予約語・変数として読まない
+        assert_eq!(keywords_in_line(b"A=#FC+`101"), [TOKEN_EQ, TOKEN_PLUS]);
+    }
+}

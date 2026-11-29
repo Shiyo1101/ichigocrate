@@ -65,8 +65,6 @@ pub struct Game {
     session: Session,
     now_ms: f64,
     last_error: Option<BasicError>,
-    /// 文字 → (HID, Shift)。キー配列から逆引きして作る。
-    typing: HashMap<u8, (u8, bool)>,
 }
 
 impl Game {
@@ -74,13 +72,10 @@ impl Game {
     pub fn new() -> Self {
         let mut m = Machine::new();
         m.set_storage(Box::new(MemStore::default()));
-        let session = Session::new(m);
-        let typing = typing_table(&session.machine);
         Self {
-            session,
+            session: Session::new(m),
             now_ms: 0.0,
             last_error: None,
-            typing,
         }
     }
 
@@ -114,10 +109,7 @@ impl Game {
     /// 物理キーで 1 文字ずつ打つ (Enter は押さない)。
     pub fn type_text(&mut self, text: &str) {
         for b in text.bytes() {
-            let &(code, shift) = self
-                .typing
-                .get(&b)
-                .unwrap_or_else(|| panic!("打てない文字: {:?}", b as char));
+            let (code, shift) = self.hid_of(Key::Char(b));
             let err = self.session.feed_key(code, shift, false);
             self.note(err);
         }
@@ -307,8 +299,8 @@ impl Game {
             Key::End => (hid::END, false),
             Key::PageUp => (hid::PAGE_UP, false),
             Key::PageDown => (hid::PAGE_DOWN, false),
-            Key::Char(c) => *self
-                .typing
+            // KBD で配列が変わるので、毎回いまの配列から引く
+            Key::Char(c) => *typing_table(&self.session.machine)
                 .get(&c)
                 .unwrap_or_else(|| panic!("打てない文字: {:?}", c as char)),
             Key::Enter | Key::Esc => unreachable!("Enter / ESC は Session へ直接渡す"),

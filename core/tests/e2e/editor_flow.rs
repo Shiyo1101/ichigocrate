@@ -8,15 +8,18 @@ use crate::driver::{Game, Key};
 
 /// プログラムの一生: 打つ → RENUM → SAVE → NEW → FILES → LOAD → LRUN。
 const PROGRAM: [&str; 2] = ["5 ?\"HELLO\"", "7 END"];
-const LIFECYCLE: [&str; 9] = [
-    "RENUM", "LIST", "SAVE 1", "NEW", "LIST", "FILES", "LOAD 1", "LIST", "LRUN 1",
+const LIFECYCLE: [&str; 10] = [
+    "RENUM", "LIST", "SAVE 1", "NEW", "LIST", "FILES", "LOAD 1", "LIST", "?FILE()", "LRUN 1",
 ];
 const STOP_PROGRAM: [&str; 2] = ["10 A=A+1:STOP", "20 ?\"AFTER\""];
 const LOOP_PROGRAM: &str = "10 A=A+1:WAIT 1:GOTO 10";
 const INFO: [&str; 3] = ["NEW", "?VER()", "?FREE()"];
+const SYSTEM: [&str; 9] = [
+    "HELP", "OK 2", "?5", "OK 1", "A=5", "RESET", "KBD 0", "?VER(2)", "KBD 1",
+];
 const LINE_DELETE: &str = "?\"ABC\";CHR$(24)";
-/// core/README の「未実装」にある命令。どれも Syntax error になる。
-const UNIMPLEMENTED: [&str; 15] = [
+/// core/README の「未実装」にある命令と、液晶の切り替え (SWITCH)。どれも Syntax error になる。
+const UNIMPLEMENTED: [&str; 16] = [
     "OUT 1,1",
     "CLO",
     "PWM 2,100",
@@ -32,6 +35,7 @@ const UNIMPLEMENTED: [&str; 15] = [
     "?I2CR(#50,#800,1,#800,1)",
     "?I2CW(#50,#800,1,#800,1)",
     "?IOT.IN()",
+    "SWITCH 1",
 ];
 /// VER() の値: core の IJB_VER (143) * 100 + IJB_BUILD (28)。
 const VER: i32 = 143 * 100 + 28;
@@ -39,7 +43,6 @@ const VER: i32 = 143 * 100 + 28;
 const FREE_AFTER_NEW: i32 = 1024;
 
 /// このシナリオで打つコマンドすべて (網羅チェック用)。
-#[allow(dead_code)] // 網羅チェック (coverage) が使う
 pub fn typed() -> Vec<&'static str> {
     let mut v = Vec::new();
     v.extend(PROGRAM);
@@ -48,6 +51,7 @@ pub fn typed() -> Vec<&'static str> {
     v.push(LOOP_PROGRAM);
     v.extend(["RUN", "CONT"]);
     v.extend(INFO);
+    v.extend(SYSTEM);
     v.push(LINE_DELETE);
     v.extend(UNIMPLEMENTED);
     v
@@ -135,7 +139,18 @@ fn program_lifecycle() {
     assert!(rows(&g).iter().any(|r| r == "20 END"), "{}", g.screen());
 
     g.type_line("CLS");
-    g.type_line(LIFECYCLE[8]); // LRUN 1
+    g.type_line(LIFECYCLE[8]); // ?FILE()
+    let r = rows(&g);
+    let at = r.iter().position(|x| x == "?FILE()").expect("打った行");
+    assert_eq!(
+        r[at + 1],
+        "1",
+        "FILE() は最後に使ったスロット\n{}",
+        g.screen()
+    );
+
+    g.type_line("CLS");
+    g.type_line(LIFECYCLE[9]); // LRUN 1
     g.run_until(30, |g| !g.is_running());
     assert!(rows(&g).iter().any(|r| r == "HELLO"), "{}", g.screen());
 }
@@ -199,4 +214,63 @@ fn unimplemented_are_syntax_error() {
             g.screen()
         );
     }
+}
+
+/// HELP は本家と同じメモリの割り当て表を出す (basic.h command_help)。
+#[test]
+fn help_prints_memory_map() {
+    let mut g = Game::new();
+    g.type_line("CLS");
+    g.type_line(SYSTEM[0]);
+    let r = rows(&g);
+    for line in [
+        "#000 CHAR",
+        "#700 PCG",
+        "#800 VAR",
+        "#900 VRAM",
+        "#C00 LIST",
+    ] {
+        assert!(r.iter().any(|x| x == line), "{line}\n{}", g.screen());
+    }
+}
+
+/// `OK 2` のあいだは即時実行のあとに OK を出さない。`OK 1` で戻る。
+#[test]
+fn ok_command_toggles_prompt() {
+    let mut g = Game::new();
+    g.type_line(SYSTEM[1]); // OK 2
+    g.type_line("CLS");
+    g.type_line(SYSTEM[2]); // ?5
+    assert_eq!(rows(&g)[..2], ["?5", "5"], "{}", g.screen());
+    assert!(!rows(&g).iter().any(|r| r == "OK"), "{}", g.screen());
+    g.type_line(SYSTEM[3]); // OK 1
+    g.type_line("?6");
+    assert!(rows(&g).iter().any(|r| r == "OK"), "{}", g.screen());
+}
+
+/// RESET は電源を入れ直したのと同じ: 変数もプログラムも消え、起動の表示が出る。
+#[test]
+fn reset_restarts_machine() {
+    let mut g = Game::new();
+    g.type_line("10 ?1");
+    type_lines(&mut g, &SYSTEM[4..6]); // A=5, RESET
+    assert_eq!(g.var(b'A'), 0);
+    assert!(g.screen().contains("IchigoCrate BASIC"), "{}", g.screen());
+    g.type_line("LIST");
+    assert!(!rows(&g).iter().any(|r| r == "10 ?1"), "{}", g.screen());
+}
+
+/// KBD 0 で US 配列、KBD 1 で JP 配列。VER(2) で今の配列が分かる。
+/// 配列が変わっても、打った文字はその配列のキーで入る (道具は毎回いまの配列から引く)。
+#[test]
+fn kbd_switches_layout() {
+    let mut g = Game::new();
+    g.type_line("CLS");
+    g.type_line(SYSTEM[6]); // KBD 0
+    g.type_line(SYSTEM[7]); // ?VER(2)
+    assert!(rows(&g).iter().any(|r| r == "0"), "{}", g.screen());
+    g.type_line(SYSTEM[8]); // KBD 1
+    g.type_line("CLS");
+    g.type_line(SYSTEM[7]);
+    assert!(rows(&g).iter().any(|r| r == "1"), "{}", g.screen());
 }
