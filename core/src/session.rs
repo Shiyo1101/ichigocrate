@@ -376,8 +376,9 @@ impl Session {
     /// 表示せずに予約を消費する。
     fn print_ok_unless_suppressed(&mut self) {
         let suppressed = std::mem::take(&mut self.suppress_next_ok);
+        let skipped = std::mem::take(&mut self.machine.is_ok_prompt_skipped);
         // `OK 2` (応答を出さない) のあいだも出さない (本家 main.c の `!noresmode`)
-        if !suppressed && !self.machine.is_quiet_mode {
+        if !suppressed && !skipped && !self.machine.is_quiet_mode {
             self.machine.put_str("OK\n");
         }
     }

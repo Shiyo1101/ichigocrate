@@ -388,6 +388,8 @@ fn wait_loop_runs_once_per_n_frames() {
 
 /// `OK 2` のあいだは、即時実行のあとに OK を出さない。`OK 1` で元に戻る
 /// (本家 main.c は `!noresmode` のときだけ OK を出す。`OK 2` で noresmode が立つ)。
+/// 即時実行の `OK n` 自体は、その行をそこで止めて OK も出さない
+/// (本家 command_ok は即時実行なら `_g.err = -1` (表示しないエラー) にする)。
 #[test]
 fn ok2_suppresses_ok_prompt() {
     let ok_rows = |s: &Session| {
@@ -405,5 +407,21 @@ fn ok2_suppresses_ok_prompt() {
     assert_eq!(ok_rows(&s), 1, "OK 2 のあいだは出さない");
     type_str(&mut s, "OK 1");
     assert_eq!(s.on_enter(), None);
-    assert_eq!(ok_rows(&s), 2, "OK 1 で戻る");
+    assert_eq!(ok_rows(&s), 1, "即時実行の OK 1 自体は OK を出さない");
+    type_str(&mut s, "?6");
+    assert_eq!(s.on_enter(), None);
+    assert_eq!(ok_rows(&s), 2, "OK 1 のあとは出す");
+}
+
+/// 即時実行の `OK` は行をそこで止めるので、同じ行の後ろは実行しない。
+#[test]
+fn immediate_ok_stops_the_line() {
+    let mut s = new_session();
+    type_str(&mut s, "OK 1:?7");
+    assert_eq!(s.on_enter(), None);
+    assert!(
+        !screen_text(&s.machine).lines().any(|l| l.trim_end() == "7"),
+        "{}",
+        screen_text(&s.machine)
+    );
 }

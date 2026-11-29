@@ -353,6 +353,12 @@ impl Machine {
         }
         self.expect_statement_end()?;
         self.is_quiet_mode = quiet;
+        // 即時実行なら、行をここで止めて OK も出さない (本家 command_ok の `_g.err = -1`)。
+        // プログラムの中では何もせず続ける。
+        if !self.pc_in_list() {
+            self.pc = PC_NULL;
+            self.is_ok_prompt_skipped = true;
+        }
         Ok(())
     }
 

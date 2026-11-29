@@ -136,6 +136,9 @@ pub struct Machine {
     /// 使えない。対話編集の入力可否はこのフラグで判断する。
     pub is_program_running: bool,
     pub(crate) is_quiet_mode: bool,
+    /// 即時実行の `OK` が行を止めたので、この行の完了の "OK" を 1 回だけ出さない
+    /// (本家 command_ok の `_g.err = -1`: 表示しないエラー)。
+    pub(crate) is_ok_prompt_skipped: bool,
 
     /// `INPUT` 文の入力待ち状態。`Some(target)` のとき、ホストが 1 行入力を
     /// 受け取って [`Machine::input_complete`] を呼ぶまで実行を中断する。
@@ -268,6 +271,7 @@ impl Machine {
             keys_down: [false; 256],
             is_program_running: false,
             is_quiet_mode: false,
+            is_ok_prompt_skipped: false,
             input_pending: None,
 
             psg_octave: 3,
