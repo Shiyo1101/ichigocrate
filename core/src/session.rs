@@ -618,7 +618,7 @@ impl Session {
     ///
     /// `is_program_running` を立てることで `input_putc`/`input_control` が
     /// 実行中の対話編集を無視する。判定に `pc` を使えないのが要点で、`pc` は
-    /// STOP/ESC ブレーク後も CONT 用に残るため、停止しても入力が復活しなく
+    /// ESC ブレーク後も CONT 用に残るため、停止しても入力が復活しなく
     /// なってしまう。非実行 (REPL) 中は挿入/上書きモードを同期しカーソルを
     /// 表示する。
     fn sync_before_input(&mut self) {

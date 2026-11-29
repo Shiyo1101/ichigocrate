@@ -1,9 +1,9 @@
-//! 制御構文のテスト: FOR/NEXT, GOTO/IF, @LABEL ジャンプ, END/STOP, CONT。
+//! 制御構文のテスト: FOR/NEXT, GOTO/IF, @LABEL ジャンプ, END, CONT。
 
 mod common;
 
 use common::{screen_text, vram_line};
-use ichigocrate_core::{exec_line, run_to_completion, Machine, PC_NULL};
+use ichigocrate_core::{exec_line, run_to_completion, BasicError, Machine, PC_NULL};
 
 #[test]
 fn for_next_loop() {
@@ -100,7 +100,7 @@ fn goto_at_label_jumps_to_label_line() {
     assert!(!screen_text(&m).contains("NO"));
 }
 
-/// END / STOP: PC を NULL に戻す
+/// END: PC を NULL に戻す
 #[test]
 fn end_resets_pc() {
     let mut m = Machine::new();
@@ -114,7 +114,7 @@ fn end_resets_pc() {
 }
 
 /// CONT: ESC ブレーク後、停止行から再開する。
-/// STOP/END は `break_resume_pc` も NULL にするため CONT で再開できないのが仕様。
+/// END は `break_resume_pc` も NULL にするため CONT で再開できないのが仕様。
 /// CONT が効くのは「ESC でブレークしたとき」だけ。
 #[test]
 fn cont_resumes_from_esc_break() {
@@ -146,18 +146,16 @@ fn cont_resumes_from_esc_break() {
     );
 }
 
-/// STOP は pc・break_resume_pc をともに NULL に戻すため、その後の CONT は
-/// 無効化される。
+/// STOP は本家ファームウェアに実装が無く (basic.h の命令の switch に無い)、Syntax error になる。
 #[test]
-fn stop_disables_subsequent_cont() {
+fn stop_is_syntax_error() {
     let mut m = Machine::new();
+    assert!(matches!(
+        exec_line(&mut m, "STOP"),
+        Err(BasicError::SyntaxError)
+    ));
     let _ = exec_line(&mut m, "10 STOP");
-    let _ = exec_line(&mut m, "20 ?\"AFTER\"");
     let _ = exec_line(&mut m, "RUN");
     run_to_completion(&mut m);
-    assert_eq!(m.pc, PC_NULL);
-    let _ = exec_line(&mut m, "CONT");
-    run_to_completion(&mut m);
-    // STOP は break_resume_pc=NULL にするので CONT しても 20 行へは進まない
-    assert!(!screen_text(&m).contains("AFTER"));
+    assert_eq!(m.last_error(), Some(BasicError::SyntaxError));
 }

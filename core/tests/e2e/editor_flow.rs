@@ -11,15 +11,14 @@ const PROGRAM: [&str; 2] = ["5 ?\"HELLO\"", "7 END"];
 const LIFECYCLE: [&str; 10] = [
     "RENUM", "LIST", "SAVE 1", "NEW", "LIST", "FILES", "LOAD 1", "LIST", "?FILE()", "LRUN 1",
 ];
-const STOP_PROGRAM: [&str; 2] = ["10 A=A+1:STOP", "20 ?\"AFTER\""];
 const LOOP_PROGRAM: &str = "10 A=A+1:WAIT 1:GOTO 10";
 const INFO: [&str; 3] = ["NEW", "?VER()", "?FREE()"];
 const SYSTEM: [&str; 9] = [
     "HELP", "OK 2", "?5", "OK 1", "A=5", "RESET", "KBD 0", "?VER(2)", "KBD 1",
 ];
 const LINE_DELETE: &str = "?\"ABC\";CHR$(24)";
-/// core/README の「未実装」にある命令と、液晶の切り替え (SWITCH)。どれも Syntax error になる。
-const UNIMPLEMENTED: [&str; 16] = [
+/// core/README の「未実装」にある命令。どれも Syntax error になる。
+const UNIMPLEMENTED: [&str; 17] = [
     "OUT 1,1",
     "CLO",
     "PWM 2,100",
@@ -36,6 +35,7 @@ const UNIMPLEMENTED: [&str; 16] = [
     "?I2CW(#50,#800,1,#800,1)",
     "?IOT.IN()",
     "SWITCH 1",
+    "STOP",
 ];
 /// VER() の値: core の IJB_VER (143) * 100 + IJB_BUILD (28)。
 const VER: i32 = 143 * 100 + 28;
@@ -47,7 +47,6 @@ pub fn typed() -> Vec<&'static str> {
     let mut v = Vec::new();
     v.extend(PROGRAM);
     v.extend(LIFECYCLE);
-    v.extend(STOP_PROGRAM);
     v.push(LOOP_PROGRAM);
     v.extend(["RUN", "CONT"]);
     v.extend(INFO);
@@ -153,20 +152,6 @@ fn program_lifecycle() {
     g.type_line(LIFECYCLE[9]); // LRUN 1
     g.run_until(30, |g| !g.is_running());
     assert!(rows(&g).iter().any(|r| r == "HELLO"), "{}", g.screen());
-}
-
-/// STOP でプログラムが止まり、後ろの行は実行しない (core/README の「END / STOP」)。
-/// STOP のあとの CONT は、本家ファームウェアに STOP の実装が無く (Syntax error)、
-/// 正しい動きを決められないので確かめない。
-#[test]
-fn stop_ends_program() {
-    let mut g = Game::new();
-    type_lines(&mut g, &STOP_PROGRAM);
-    g.type_line("CLS");
-    g.type_line("RUN");
-    g.run_until(30, |g| !g.is_running());
-    assert_eq!(g.var(b'A'), 1, "STOP で止まる");
-    assert!(!rows(&g).iter().any(|r| r == "AFTER"), "{}", g.screen());
 }
 
 /// 実機の CONT は、止まった位置を含む行の先頭から再開する (basic.h の command_cont が
