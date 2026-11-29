@@ -35,6 +35,10 @@ const MAX_STEPS_PER_FRAME: usize = 2000;
 /// バックグラウンド放置からの復帰時に PSG/frames が一気に進むのを防ぐ。
 const MAX_CATCHUP_TICKS: u32 = 8;
 
+/// WAIT の期限と時刻を比べるときの許容幅 (ms)。フレームごとに足していく時刻は
+/// 小数の誤差で期限よりわずかに小さくなることがあり、そのままだと 1 フレーム遅れる。
+const WAIT_EPSILON_MS: f64 = 1e-6;
+
 /// IchigoJam 標準準拠の F1-F9 コマンド割当。bool は「Enter まで自動実行するか」。
 /// false のものはカーソルを残し、ユーザがスロット番号などを続けて入力できる。
 const FKEY_BINDINGS: [(&str, bool); 9] = [
@@ -167,17 +171,12 @@ impl Session {
         }
 
         if let Some(deadline) = self.wait_until_ms {
-            if now_ms >= deadline {
+            if now_ms + WAIT_EPSILON_MS >= deadline {
                 self.wait_until_ms = None;
             }
         }
-        // BASIC 側で積まれた WAIT を実時間の期限へ変換する。
-        if self.machine.wait_frames > 0 {
-            let extra = FRAME_MS * f64::from(self.machine.wait_frames);
-            let base = self.wait_until_ms.unwrap_or(now_ms);
-            self.wait_until_ms = Some(base + extra);
-            self.machine.wait_frames = 0;
-        }
+        // 即時実行 (Enter) の WAIT は時刻が分からないので、このフレームから数える。
+        self.arm_wait(now_ms);
         // 待機中 (WAIT・LIST の一時停止) の ESC は待たずに効かせる。実機の `IJB_wait` も
         // ESC で待機を打ち切る。止めるのは次の step (Break) が行う。
         if self.machine.is_esc_pressed {
@@ -193,6 +192,9 @@ impl Session {
             && !self.machine.is_awaiting_network()
         {
             err = self.step_chunk();
+            // このフレームで実行した WAIT は、実行したこのフレームから数える
+            // (実機の `IJB_wait` は呼んだ時点から n×1/60 秒待つ)。
+            self.arm_wait(now_ms);
         }
         // REPL へ戻ったら、GET で受け取った応答をキー入力として流し込む。
         let feed_err = self.feed_pending_input();
@@ -202,6 +204,16 @@ impl Session {
         // 行わないと、コマンド実行後に次のキー入力まで点滅カーソルが出ない。
         self.sync_before_input();
         err
+    }
+
+    /// BASIC 側で積まれた WAIT を、`now_ms` から数えた実時間の期限へ変換する。
+    fn arm_wait(&mut self, now_ms: f64) {
+        if self.machine.wait_frames > 0 {
+            let extra = FRAME_MS * f64::from(self.machine.wait_frames);
+            let base = self.wait_until_ms.unwrap_or(now_ms);
+            self.wait_until_ms = Some(base + extra);
+            self.machine.wait_frames = 0;
+        }
     }
 
     /// Enter キー 1 押下ぶんの処理。実行中は inkey_queue (INKEY/INPUT) へ、INPUT

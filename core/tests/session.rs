@@ -363,3 +363,25 @@ fn escape_interrupts_wait_immediately() {
     assert!(!s.is_running());
     assert!(!screen_text(&s.machine).contains("AFTER"));
 }
+
+/// プログラム中の `WAIT n` は、実行したフレームから n フレーム後に再開する。
+/// 実機の `IJB_wait` は呼んだ時点から n×1/60 秒待つ (IchigoJam_P/src/system.h)。
+/// `WAIT n` だけのループは n フレームに 1 回まわる。
+#[test]
+fn wait_loop_runs_once_per_n_frames() {
+    for (n, expected) in [(1, 12), (2, 6), (3, 4)] {
+        let mut s = new_session();
+        let _ = s.exec_line(format!("10 C=C+1:WAIT {n}:GOTO 10").as_bytes());
+        let _ = s.exec_line(b"RUN");
+        let mut t_ms = 0.0;
+        for _ in 0..12 {
+            t_ms += FRAME_MS;
+            assert_eq!(s.tick(t_ms), None);
+        }
+        assert_eq!(
+            common::var(&s.machine, b'C'),
+            expected,
+            "WAIT {n} のループを 12 フレーム回した回数"
+        );
+    }
+}
