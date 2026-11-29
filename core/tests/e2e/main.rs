@@ -35,7 +35,7 @@ mod driver_tests {
 
     /// 1024 バイトを超えるプログラムは、黙って一部だけ読み込まずに失敗する。
     #[test]
-    #[should_panic(expected = "貼り付け")]
+    #[should_panic(expected = "貼り付け: エラー")]
     fn paste_rejects_program_error() {
         use std::fmt::Write;
         let mut big = String::new();
@@ -57,7 +57,7 @@ mod driver_tests {
     }
 
     #[test]
-    #[should_panic(expected = "画面")]
+    #[should_panic(expected = "フレーム以内に条件を満たさない。画面")]
     fn run_until_timeout_dumps_screen() {
         let mut g = Game::load("10 GOTO 10");
         g.type_line("RUN");
