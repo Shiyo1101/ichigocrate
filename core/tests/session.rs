@@ -425,3 +425,40 @@ fn immediate_ok_stops_the_line() {
         screen_text(&s.machine)
     );
 }
+
+/// INPUT 中の ESC は Break で止まり、OK は出さない (本家は IJB_input から戻ったあと
+/// stopExecute で ERR_BREAK にする。エラーで止まったときは OK を出さない)。
+#[test]
+fn escape_during_input_breaks_without_ok() {
+    let mut s = new_session();
+    let _ = s.exec_line(b"10 INPUT A");
+    let _ = s.exec_line(b"20 ?\"AFTER\"");
+    type_str(&mut s, "RUN");
+    assert_eq!(s.on_enter(), None);
+    assert!(s.is_awaiting_input());
+    s.on_escape();
+    assert!(!s.is_awaiting_input());
+    assert!(!s.is_running());
+    assert_eq!(s.machine.last_error(), Some(BasicError::Break));
+    let text = screen_text(&s.machine);
+    assert!(text.contains("Break in 10"), "{text}");
+    assert!(!text.contains("AFTER"));
+    // INPUT のプロンプト "?" の後ろに続けて出ることもあるので、文字列として数える
+    assert_eq!(text.matches("OK").count(), 1, "起動時の OK だけ\n{text}");
+}
+
+/// OK 2 のあいだは、INPUT 中の ESC でも何も出さない (本家 basic_printError は noresmode なら出さない)。
+#[test]
+fn escape_during_input_is_silent_in_ok2() {
+    let mut s = new_session();
+    type_str(&mut s, "OK 2");
+    assert_eq!(s.on_enter(), None);
+    type_str(&mut s, "INPUT A");
+    assert_eq!(s.on_enter(), None);
+    assert!(s.is_awaiting_input());
+    s.on_escape();
+    let text = screen_text(&s.machine);
+    assert!(!text.contains("Break"), "{text}");
+    // 起動時の OK と、打った "OK 2" の 2 つだけ ("?" の後ろに続く OK も数える)
+    assert_eq!(text.matches("OK").count(), 2, "{text}");
+}

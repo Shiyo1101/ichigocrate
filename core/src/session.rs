@@ -607,11 +607,17 @@ impl Session {
         self.is_running = true;
     }
 
-    /// INPUT 入力中の ESC 中断。代入せずに入力待ちを解除し REPL へ戻る。
+    /// INPUT 入力中の ESC 中断。代入せずに入力待ちを解除し、Break で止まって REPL へ戻る。
+    ///
+    /// 本家は INPUT から戻ったあと stopExecute で ERR_BREAK にするので、OK は出さず、
+    /// エラー表示 (`OK 2` のあいだは出さない) だけが出る。実行中の ESC と同じ経路を
+    /// 通すため、ESC が押された状態で 1 文だけ進める (最初の確認で Break になる)。
     fn cancel_input(&mut self) {
         self.input_origin = None;
         self.machine.cancel_input();
-        self.machine.put_str("OK\n");
+        self.machine.is_esc_pressed = true;
+        let _ = self.machine.basic_step();
+        self.is_running = false;
         self.machine.is_esc_pressed = false;
     }
 
