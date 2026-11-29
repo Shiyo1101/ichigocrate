@@ -375,7 +375,9 @@ impl Session {
     /// 実行完了の "OK" を表示する。直前の F1 (CLS) が抑止を予約していれば
     /// 表示せずに予約を消費する。
     fn print_ok_unless_suppressed(&mut self) {
-        if !std::mem::take(&mut self.suppress_next_ok) {
+        let suppressed = std::mem::take(&mut self.suppress_next_ok);
+        // `OK 2` (応答を出さない) のあいだも出さない (本家 main.c の `!noresmode`)
+        if !suppressed && !self.machine.is_quiet_mode {
             self.machine.put_str("OK\n");
         }
     }

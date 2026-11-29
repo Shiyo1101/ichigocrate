@@ -385,3 +385,25 @@ fn wait_loop_runs_once_per_n_frames() {
         );
     }
 }
+
+/// `OK 2` のあいだは、即時実行のあとに OK を出さない。`OK 1` で元に戻る
+/// (本家 main.c は `!noresmode` のときだけ OK を出す。`OK 2` で noresmode が立つ)。
+#[test]
+fn ok2_suppresses_ok_prompt() {
+    let ok_rows = |s: &Session| {
+        screen_text(&s.machine)
+            .lines()
+            .filter(|l| l.trim_end() == "OK")
+            .count()
+    };
+    let mut s = new_session();
+    assert_eq!(ok_rows(&s), 1, "起動時の OK");
+    for cmd in ["OK 2", "?5"] {
+        type_str(&mut s, cmd);
+        assert_eq!(s.on_enter(), None);
+    }
+    assert_eq!(ok_rows(&s), 1, "OK 2 のあいだは出さない");
+    type_str(&mut s, "OK 1");
+    assert_eq!(s.on_enter(), None);
+    assert_eq!(ok_rows(&s), 2, "OK 1 で戻る");
+}
