@@ -9,6 +9,7 @@ mod driver;
 pub mod editor_flow;
 mod maze;
 mod memory;
+pub mod selftest;
 mod star_catch;
 mod tug;
 
