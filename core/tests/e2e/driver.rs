@@ -242,6 +242,12 @@ impl Game {
         s
     }
 
+    /// カーソル位置 (列, 行)。
+    pub fn cursor(&self) -> (i32, i32) {
+        let m = &self.session.machine;
+        (m.cursorx, m.cursory)
+    }
+
     /// (列数, 行数)。VIDEO の拡大で変わる。
     pub fn screen_size(&self) -> (usize, usize) {
         let m = &self.session.machine;

@@ -6,6 +6,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 mod driver;
+pub mod editor_flow;
 mod maze;
 mod memory;
 mod star_catch;
