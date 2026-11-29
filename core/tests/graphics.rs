@@ -154,9 +154,9 @@ fn chr_dollar_wraps_to_low_byte() {
     assert_eq!(m.ram[OFFSET_RAM_VRAM], b'X');
     assert_eq!(m.ram[OFFSET_RAM_VRAM + 1], 0);
     assert_eq!(m.ram[OFFSET_RAM_VRAM + 2], b'Y');
-    // CHR$(257) は CHR$(1) と等価。1 は < 32 の制御コードなので画面に出ない。
+    // CHR$(257) は CHR$(1) と等価。1 は特別な働きの無い制御コードなので「■」として出る。
     let _ = exec_line_bytes(&mut m, b"?CHR$(257)");
-    assert_eq!(vram_line(&m, 1), "");
+    assert_eq!(m.ram[OFFSET_RAM_VRAM + SCREEN_W], 1);
 }
 
 /// CHR$ の連結で連続グラフィック文字列を作れる。

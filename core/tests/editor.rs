@@ -4,7 +4,10 @@
 mod common;
 
 use common::{screen_text, vram_line};
-use ichigocrate_core::keycodes::{CURSOR_DOWN, CURSOR_UP, INSERT_TOGGLE};
+use ichigocrate_core::keycodes::{
+    CURSOR_DOWN, CURSOR_RIGHT, CURSOR_UP, END, HOME, INSERT_TOGGLE, LINE_DELETE, PAGE_DOWN,
+    PAGE_UP, SHIFT_SPACE,
+};
 use ichigocrate_core::{exec_line, Machine, PC_NULL};
 
 #[test]
@@ -316,4 +319,51 @@ fn kbd_switches_physical_key_translation() {
     let _ = exec_line(&mut m, "KBD 1");
     assert_eq!(m.keymap_lookup(0x1f, true, false), b'"');
     // 表の中身そのものは keymap.rs の単体テストで網羅している。
+}
+
+/// 空の画面の左上から `text` を打ち込んだ状態の Machine。
+fn typed(text: &str) -> Machine {
+    let mut m = Machine::new();
+    let _ = exec_line(&mut m, "CLS");
+    for b in text.bytes() {
+        m.screen_putc(b);
+    }
+    m
+}
+
+/// Home / End / PageUp / PageDown はカーソルを動かすだけで、文字を書かない。
+#[test]
+fn home_end_page_keys_move_cursor() {
+    let mut m = typed("ABC");
+    m.screen_putc(HOME);
+    assert_eq!((m.cursorx, m.cursory), (0, 0));
+    m.screen_putc(END);
+    assert_eq!((m.cursorx, m.cursory), (3, 0));
+    m.screen_putc(PAGE_DOWN);
+    assert_eq!((m.cursorx, m.cursory), (0, 23));
+    m.screen_putc(PAGE_UP);
+    assert_eq!((m.cursorx, m.cursory), (0, 0));
+    assert_eq!(vram_line(&m, 0), "ABC");
+    assert_eq!(vram_line(&m, 23), "");
+}
+
+/// 行削除 (0x18) はカーソルのある行の文字を消し、カーソルを行頭へ戻す。
+#[test]
+fn line_delete_clears_current_line() {
+    let mut m = typed("ABC");
+    m.screen_putc(HOME);
+    m.screen_putc(CURSOR_RIGHT);
+    m.screen_putc(LINE_DELETE);
+    assert_eq!(vram_line(&m, 0), "");
+    assert_eq!((m.cursorx, m.cursory), (0, 0));
+}
+
+/// Shift+Space (0x0e) はカーソル位置に空白を挿入し、カーソルは動かない。
+#[test]
+fn shift_space_inserts_space_in_place() {
+    let mut m = typed("ABC");
+    m.screen_putc(HOME);
+    m.screen_putc(SHIFT_SPACE);
+    assert_eq!(vram_line(&m, 0), " ABC");
+    assert_eq!((m.cursorx, m.cursory), (0, 0));
 }

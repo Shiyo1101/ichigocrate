@@ -69,3 +69,13 @@ fn dec_dollar_right_justifies() {
     // 3 桁右寄せ: "  7"
     assert_eq!(vram_line(&m, 0), "  7");
 }
+
+/// 実機で特別な働きの無い制御コード (CHR$(1) の「■」など) は文字として表示する。
+#[test]
+fn print_chr_of_unassigned_control_code_shows_glyph() {
+    for c in [1u8, 2, 7, 11, 22, 25, 26, 27] {
+        let mut m = Machine::new();
+        let _ = exec_line(&mut m, &format!("?CHR$({c})"));
+        assert_eq!(m.screen_get(0, 0), c, "CHR$({c})");
+    }
+}
