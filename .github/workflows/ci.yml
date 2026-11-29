@@ -39,11 +39,11 @@ jobs:
         run: cargo test --workspace --lib --bins
 
       - name: Integration tests
-        # core/tests/*.rs を 1 ファイルずつ (新しく足したファイルも自動で入る)。
-        # core/tests/e2e/ は次の手順で回す
+        # 各クレートの tests/*.rs を 1 ファイルずつ (新しく足したファイルやクレートも自動で入る)。
+        # パッケージ名はディレクトリ名に ichigocrate- を付けたもの。core/tests/e2e/ は次の手順で回す
         run: |
-          for f in core/tests/*.rs; do
-            cargo test -p ichigocrate-core --test "$(basename "$f" .rs)"
+          for f in */tests/*.rs; do
+            cargo test -p "ichigocrate-${f%%/*}" --test "$(basename "$f" .rs)"
           done
 
       - name: E2E tests
