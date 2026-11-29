@@ -30,6 +30,10 @@ pub const PAGE_UP: u8 = 0x13;
 pub const PAGE_DOWN: u8 = 0x14;
 /// 書式送り: カーソル以降を消去 (FF)
 pub const FORM_FEED: u8 = 12;
+/// カーソルのある行を消す
+pub const LINE_DELETE: u8 = 0x18;
+/// Shift+Space: カーソル位置に空白を 1 つ挿入する (カーソルは動かない)
+pub const SHIFT_SPACE: u8 = 0x0e;
 /// カナモード切替
 pub const KANA_TOGGLE: u8 = 15;
 /// 挿入/上書きモード切替

@@ -5,8 +5,9 @@
 
 use crate::font::CHAR_PATTERN_JP;
 use crate::keycodes::{
-    BACKSPACE, CURSOR_DOWN, CURSOR_LEFT, CURSOR_RIGHT, CURSOR_UP, DELETE, FORM_FEED,
-    INSERT_TOGGLE, KANA_TOGGLE, LINE_SPLIT, LOCATE_PREFIX,
+    BACKSPACE, CURSOR_DOWN, CURSOR_LEFT, CURSOR_RIGHT, CURSOR_UP, DELETE, END, FORM_FEED, HOME,
+    INSERT_TOGGLE, KANA_TOGGLE, LINE_DELETE, LINE_SPLIT, LOCATE_PREFIX, PAGE_DOWN, PAGE_UP,
+    SHIFT_SPACE,
 };
 use crate::machine::{calc_div, Machine};
 use crate::ram::*;
@@ -296,6 +297,54 @@ impl Machine {
                 let now = self.cursory as usize * w + self.cursorx as usize;
                 self.vram_mut()[now..w * h].fill(0);
             }
+            LINE_DELETE => {
+                // カーソルから後ろの文字の切れ目を探し、そこから前へ文字の切れ目まで消す
+                let now = self.cursory as usize * w + self.cursorx as usize;
+                let v = self.vram_mut();
+                let mut last = now;
+                while last < w * h && v[last] != 0 {
+                    last += 1;
+                }
+                let mut first = last;
+                while first > 0 && v[first - 1] != 0 {
+                    first -= 1;
+                    v[first] = 0;
+                }
+                self.cursorx = (first % w) as i32;
+                self.cursory = (first / w) as i32;
+            }
+            HOME => {
+                let mut now = self.cursory as usize * w + self.cursorx as usize;
+                while now > 0 && self.vram()[now - 1] != 0 {
+                    now -= 1;
+                }
+                self.cursorx = (now % w) as i32;
+                self.cursory = (now / w) as i32;
+            }
+            END => {
+                let mut now = self.cursory as usize * w + self.cursorx as usize;
+                while now < w * h - 1 && self.vram()[now] != 0 {
+                    now += 1;
+                }
+                self.cursorx = (now % w) as i32;
+                self.cursory = (now / w) as i32;
+            }
+            PAGE_UP => {
+                self.cursorx = 0;
+                self.cursory = 0;
+            }
+            PAGE_DOWN => {
+                self.cursorx = 0;
+                self.cursory = h as i32 - 1;
+            }
+            SHIFT_SPACE => {
+                // 上書きモードでも空白は挿入し、カーソルは元の位置へ戻す
+                let saved = self.is_overwrite_mode;
+                self.is_overwrite_mode = false;
+                self.screen_putc(b' ');
+                self.screen_putc(CURSOR_LEFT);
+                self.is_overwrite_mode = saved;
+            }
             LOCATE_PREFIX => {
                 self.locate_pending_bytes = 2;
             }
@@ -305,10 +354,8 @@ impl Machine {
             INSERT_TOGGLE => {
                 self.is_overwrite_toggle = !self.is_overwrite_toggle;
             }
+            // 上で扱わない制御コード (CHR$(1) の「■」など) も、実機と同じく文字として書く
             _ => {
-                if c < 32 && c != 0 {
-                    return;
-                }
                 if !self.is_overwrite_mode {
                     // 挿入モード: 後続の文字を 1 つずつ右へずらして空きを作る
                     let mut now = self.cursory as usize * w + self.cursorx as usize;
