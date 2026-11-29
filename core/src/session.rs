@@ -97,6 +97,9 @@ pub struct Session {
     next_tick_ms: Option<f64>,
     /// WAIT の実時間終了予定時刻 (ms)。
     wait_until_ms: Option<f64>,
+    /// 最後に [`Self::tick`] が受け取った時刻 (ms)。フレームの外 (Enter で RUN したときの
+    /// 最初の実行) で積まれた WAIT も、この時刻から数える。
+    last_tick_ms: Option<f64>,
     /// 応答待ちのリクエストの番号と、待ち始めた時刻 (ms)。タイムアウト判定に使う。
     http_started: Option<(u32, f64)>,
     /// 即時実行の `GET` で受け取り、キー入力として流し込む残りのバイト列。
@@ -113,6 +116,7 @@ impl Session {
             suppress_next_ok: false,
             next_tick_ms: None,
             wait_until_ms: None,
+            last_tick_ms: None,
             http_started: None,
             pending_feed: VecDeque::new(),
         };
@@ -156,6 +160,7 @@ impl Session {
     /// 実行中プログラムの継続実行を行う。プログラムがエラーで停止したときは
     /// その理由を返す (画面へのエラーメッセージは出力済み)。
     pub fn tick(&mut self, now_ms: f64) -> Option<BasicError> {
+        self.last_tick_ms = Some(now_ms);
         let next = self.next_tick_ms.get_or_insert(now_ms);
         // 60Hz tick を実時間に同期して必要回数進める。大きく遅れたら追いつく
         // のを諦めて基準をリセット (バックグラウンド放置後のバースト防止)。
@@ -397,7 +402,13 @@ impl Session {
         self.is_running = true;
         self.machine.is_program_running = true;
         if self.wait_until_ms.is_none() {
-            return self.step_chunk();
+            let err = self.step_chunk();
+            // フレームの外で実行した WAIT は、最後のフレームの時刻から数える
+            // (まだフレームが来ていなければ、次の tick がそのフレームの時刻で数える)。
+            if let Some(t_ms) = self.last_tick_ms {
+                self.arm_wait(t_ms);
+            }
+            return err;
         }
         None
     }

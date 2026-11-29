@@ -462,3 +462,24 @@ fn escape_during_input_is_silent_in_ok2() {
     // 起動時の OK と、打った "OK 2" の 2 つだけ ("?" の後ろに続く OK も数える)
     assert_eq!(text.matches("OK").count(), 2, "{text}");
 }
+
+/// Enter で RUN したときも、最初の WAIT は RUN したフレームから数える。
+/// (RUN の最初の実行は on_enter の中で行うので、最後のフレームの時刻を起点にする)
+#[test]
+fn first_wait_after_typed_run_is_not_longer() {
+    let mut s = new_session();
+    let _ = s.exec_line(b"10 C=C+1:WAIT 1:GOTO 10");
+    let mut t_ms = 0.0;
+    for _ in 0..3 {
+        t_ms += FRAME_MS;
+        assert_eq!(s.tick(t_ms), None);
+    }
+    type_str(&mut s, "RUN");
+    assert_eq!(s.on_enter(), None); // ここで 1 周目 (C=1) と WAIT 1
+    assert_eq!(common::var(&s.machine, b'C'), 1);
+    for _ in 0..12 {
+        t_ms += FRAME_MS;
+        assert_eq!(s.tick(t_ms), None);
+    }
+    assert_eq!(common::var(&s.machine, b'C'), 13, "毎フレーム 1 周する");
+}
