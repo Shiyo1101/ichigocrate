@@ -176,7 +176,7 @@ impl Machine {
             TOKEN_GOTO => self.command_goto()?,
             TOKEN_GOSUB_1 | TOKEN_GOSUB_2 => self.command_gosub()?,
             TOKEN_RETURN_1 | TOKEN_RETURN_2 => self.command_return()?,
-            TOKEN_END | TOKEN_STOP => self.command_end()?,
+            TOKEN_END => self.command_end()?,
             TOKEN_REM_1 | TOKEN_REM_2 => self.command_rem(),
             TOKEN_CONT => self.command_cont()?,
             TOKEN_OK => self.command_ok()?,

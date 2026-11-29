@@ -33,8 +33,25 @@ jobs:
       - name: Build (workspace)
         run: cargo build --workspace --all-targets
 
-      - name: Test
-        run: cargo test --workspace
+      # テストは種類ごとに分けて回し、どれが落ちたかをログで分かるようにする。
+      - name: Unit tests
+        # 各クレートの src 内のテスト (#[cfg(test)])
+        run: cargo test --workspace --lib --bins
+
+      - name: Integration tests
+        # 各クレートの tests/*.rs を 1 ファイルずつ (新しく足したファイルやクレートも自動で入る)。
+        # パッケージ名はディレクトリ名に ichigocrate- を付けたもの。core/tests/e2e/ は次の手順で回す
+        run: |
+          for f in */tests/*.rs; do
+            cargo test -p "ichigocrate-${f%%/*}" --test "$(basename "$f" .rs)"
+          done
+
+      - name: E2E tests
+        # core/tests/e2e/: オリジナルのゲームを打ち込み、キーで操作して画面と動作を確かめる
+        run: cargo test -p ichigocrate-core --test e2e
+
+      - name: Doc tests
+        run: cargo test --workspace --doc
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings

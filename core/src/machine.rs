@@ -131,11 +131,14 @@ pub struct Machine {
     /// ホストがキー押下/解放ごとに [`Machine::key_set_down`] で更新する。
     pub(crate) keys_down: [bool; 256],
     /// プログラムを継続実行中か。ホスト (アプリ) が毎フレーム自身の実行
-    /// ループ状態と同期させる。RUN 中は true、END/STOP/ESC ブレーク/完了で
-    /// false。`pc` は STOP/ブレーク後も CONT 用に保持されるため実行中判定には
+    /// ループ状態と同期させる。RUN 中は true、END/ESC ブレーク/完了で
+    /// false。`pc` はブレーク後も CONT 用に保持されるため実行中判定には
     /// 使えない。対話編集の入力可否はこのフラグで判断する。
     pub is_program_running: bool,
     pub(crate) is_quiet_mode: bool,
+    /// 即時実行の `OK` が行を止めたので、この行の完了の "OK" を 1 回だけ出さない
+    /// (本家 command_ok の `_g.err = -1`: 表示しないエラー)。
+    pub(crate) is_ok_prompt_skipped: bool,
 
     /// `INPUT` 文の入力待ち状態。`Some(target)` のとき、ホストが 1 行入力を
     /// 受け取って [`Machine::input_complete`] を呼ぶまで実行を中断する。
@@ -268,6 +271,7 @@ impl Machine {
             keys_down: [false; 256],
             is_program_running: false,
             is_quiet_mode: false,
+            is_ok_prompt_skipped: false,
             input_pending: None,
 
             psg_octave: 3,
@@ -723,7 +727,7 @@ impl Machine {
     }
 
     /// プログラムを継続実行中か。対話編集 (入力・カーソル移動) を行わない
-    /// 判定に使う。`pc` は STOP/ESC ブレーク後も CONT 用に保持されるため
+    /// 判定に使う。`pc` は ESC ブレーク後も CONT 用に保持されるため
     /// 判定には使えず、ホストが同期する [`Machine::is_program_running`] を見る。
     pub fn is_executing(&self) -> bool {
         self.is_program_running

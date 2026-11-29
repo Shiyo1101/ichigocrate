@@ -363,3 +363,123 @@ fn escape_interrupts_wait_immediately() {
     assert!(!s.is_running());
     assert!(!screen_text(&s.machine).contains("AFTER"));
 }
+
+/// プログラム中の `WAIT n` は、実行したフレームから n フレーム後に再開する。
+/// 実機の `IJB_wait` は呼んだ時点から n×1/60 秒待つ (IchigoJam_P/src/system.h)。
+/// `WAIT n` だけのループは n フレームに 1 回まわる。
+#[test]
+fn wait_loop_runs_once_per_n_frames() {
+    for (n, expected) in [(1, 12), (2, 6), (3, 4)] {
+        let mut s = new_session();
+        let _ = s.exec_line(format!("10 C=C+1:WAIT {n}:GOTO 10").as_bytes());
+        let _ = s.exec_line(b"RUN");
+        let mut t_ms = 0.0;
+        for _ in 0..12 {
+            t_ms += FRAME_MS;
+            assert_eq!(s.tick(t_ms), None);
+        }
+        assert_eq!(
+            common::var(&s.machine, b'C'),
+            expected,
+            "WAIT {n} のループを 12 フレーム回した回数"
+        );
+    }
+}
+
+/// `OK 2` のあいだは、即時実行のあとに OK を出さない。`OK 1` で元に戻る
+/// (本家 main.c は `!noresmode` のときだけ OK を出す。`OK 2` で noresmode が立つ)。
+/// 即時実行の `OK n` 自体は、その行をそこで止めて OK も出さない
+/// (本家 command_ok は即時実行なら `_g.err = -1` (表示しないエラー) にする)。
+#[test]
+fn ok2_suppresses_ok_prompt() {
+    let ok_rows = |s: &Session| {
+        screen_text(&s.machine)
+            .lines()
+            .filter(|l| l.trim_end() == "OK")
+            .count()
+    };
+    let mut s = new_session();
+    assert_eq!(ok_rows(&s), 1, "起動時の OK");
+    for cmd in ["OK 2", "?5"] {
+        type_str(&mut s, cmd);
+        assert_eq!(s.on_enter(), None);
+    }
+    assert_eq!(ok_rows(&s), 1, "OK 2 のあいだは出さない");
+    type_str(&mut s, "OK 1");
+    assert_eq!(s.on_enter(), None);
+    assert_eq!(ok_rows(&s), 1, "即時実行の OK 1 自体は OK を出さない");
+    type_str(&mut s, "?6");
+    assert_eq!(s.on_enter(), None);
+    assert_eq!(ok_rows(&s), 2, "OK 1 のあとは出す");
+}
+
+/// 即時実行の `OK` は行をそこで止めるので、同じ行の後ろは実行しない。
+#[test]
+fn immediate_ok_stops_the_line() {
+    let mut s = new_session();
+    type_str(&mut s, "OK 1:?7");
+    assert_eq!(s.on_enter(), None);
+    assert!(
+        !screen_text(&s.machine).lines().any(|l| l.trim_end() == "7"),
+        "{}",
+        screen_text(&s.machine)
+    );
+}
+
+/// INPUT 中の ESC は Break で止まり、OK は出さない (本家は IJB_input から戻ったあと
+/// stopExecute で ERR_BREAK にする。エラーで止まったときは OK を出さない)。
+#[test]
+fn escape_during_input_breaks_without_ok() {
+    let mut s = new_session();
+    let _ = s.exec_line(b"10 INPUT A");
+    let _ = s.exec_line(b"20 ?\"AFTER\"");
+    type_str(&mut s, "RUN");
+    assert_eq!(s.on_enter(), None);
+    assert!(s.is_awaiting_input());
+    s.on_escape();
+    assert!(!s.is_awaiting_input());
+    assert!(!s.is_running());
+    assert_eq!(s.machine.last_error(), Some(BasicError::Break));
+    let text = screen_text(&s.machine);
+    assert!(text.contains("Break in 10"), "{text}");
+    assert!(!text.contains("AFTER"));
+    // INPUT のプロンプト "?" の後ろに続けて出ることもあるので、文字列として数える
+    assert_eq!(text.matches("OK").count(), 1, "起動時の OK だけ\n{text}");
+}
+
+/// OK 2 のあいだは、INPUT 中の ESC でも何も出さない (本家 basic_printError は noresmode なら出さない)。
+#[test]
+fn escape_during_input_is_silent_in_ok2() {
+    let mut s = new_session();
+    type_str(&mut s, "OK 2");
+    assert_eq!(s.on_enter(), None);
+    type_str(&mut s, "INPUT A");
+    assert_eq!(s.on_enter(), None);
+    assert!(s.is_awaiting_input());
+    s.on_escape();
+    let text = screen_text(&s.machine);
+    assert!(!text.contains("Break"), "{text}");
+    // 起動時の OK と、打った "OK 2" の 2 つだけ ("?" の後ろに続く OK も数える)
+    assert_eq!(text.matches("OK").count(), 2, "{text}");
+}
+
+/// Enter で RUN したときも、最初の WAIT は RUN したフレームから数える。
+/// (RUN の最初の実行は on_enter の中で行うので、最後のフレームの時刻を起点にする)
+#[test]
+fn first_wait_after_typed_run_is_not_longer() {
+    let mut s = new_session();
+    let _ = s.exec_line(b"10 C=C+1:WAIT 1:GOTO 10");
+    let mut t_ms = 0.0;
+    for _ in 0..3 {
+        t_ms += FRAME_MS;
+        assert_eq!(s.tick(t_ms), None);
+    }
+    type_str(&mut s, "RUN");
+    assert_eq!(s.on_enter(), None); // ここで 1 周目 (C=1) と WAIT 1
+    assert_eq!(common::var(&s.machine, b'C'), 1);
+    for _ in 0..12 {
+        t_ms += FRAME_MS;
+        assert_eq!(s.tick(t_ms), None);
+    }
+    assert_eq!(common::var(&s.machine, b'C'), 13, "毎フレーム 1 周する");
+}

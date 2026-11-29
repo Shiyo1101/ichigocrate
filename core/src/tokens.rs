@@ -162,3 +162,114 @@ pub const EXPRESSION_EXTENSION_TOKENS: &[u16] = &[TOKEN_NET_FN];
 /// 各エントリは `length_byte + chars` 形式 (length は length byte 自身を含む)。
 /// 移植元の `TOKENS[]` バイナリ表現と一致させる。
 pub const TOKENS: &[u8] = b"\x03&&\x03||\x02~\x02&\x02^\x03>>\x03<<\x02*\x02/\x02%\x04MOD\x02+\x02-\x02|\x03==\x02=\x03!=\x03<>\x03><\x03<=\x02<\x03>=\x02>\x04AND\x03OR\x02!\x04NOT\x02[\x02]\x02(\x02)\x02\"\x02@\x05USR(\x05ABS(\x05RND(\x05ASC(\x07INKEY(\x06TICK(\x05SCR(\x06PEEK(\x07POINT(\x04IN(\x05ANA(\x06I2CR(\x06I2CW(\x05BTN(\x05POS(\x07SOUND(\x07VPEEK(\x05LEN(\x07FILE()\x07LINE()\x05LEFT\x06RIGHT\x03UP\x05DOWN\x06SPACE\x07FREE()\x05VER(\x09IOT.IN()\x05SIN(\x05COS(\x04LET\x03IF\x04FOR\x05NEXT\x05GOTO\x04GSB\x04RTN\x06GOSUB\x07RETURN\x02?\x03LC\x06PRINT\x07LOCATE\x05POKE\x07SCROLL\x05COPY\x05WAIT\x04OUT\x04PWM\x04LED\x05BEEP\x05PLAY\x06TEMPO\x05UART\x05SRND\x04CLT\x04CLS\x04CLV\x04CLK\x04CLP\x04CLO\x06CLEAR\x06VIDEO\x06SLEEP\x06INPUT\x04REM\x05DRAW\x04NEW\x05LIST\x04RUN\x04END\x05STOP\x05CONT\x05LOAD\x05LRUN\x05SAVE\x06FILES\x06RENUM\x04BPS\x07SWITCH\x03OK\x05HELP\x06RESET\x05ELSE\x03TO\x05STEP\x05THEN\x02'\x02,\x04KBD\x04DAC\x08IOT.OUT\x07WS.LED\x06CHR$(\x06STR$(\x06DEC$(\x06HEX$(\x06BIN$(\x02;\x04GET\x05POST\x06NET()\x04NET";
+
+/// `src[start..]` の先頭に予約語があれば、そのトークンと終わりの位置を返す。
+///
+/// トークン表の順に照合し、最初に一致したものを返す。大文字・小文字は区別せず、
+/// 予約語の文字の間の空白は読み飛ばす。`src` の外は 0 として扱う。
+/// `expr_mode` では [`N_TOKEN_EXPRESSION`] 未満の予約語と
+/// [`EXPRESSION_EXTENSION_TOKENS`] だけを照合する (式の中の照合)。
+pub fn match_keyword(src: &[u8], start: usize, expr_mode: bool) -> Option<(u16, usize)> {
+    let mut p = 0usize;
+    for i in 0..N_TOKEN {
+        let len = TOKENS[p] as usize;
+        let code = i as u16 + N_TOKEN_OFFSET;
+        let skip =
+            expr_mode && code >= N_TOKEN_EXPRESSION && !EXPRESSION_EXTENSION_TOKENS.contains(&code);
+        if !skip {
+            let mut pos = start;
+            let mut hit = true;
+            for &want in &TOKENS[p + 1..p + len] {
+                let c = loop {
+                    let c = src.get(pos).copied().unwrap_or(0);
+                    pos += 1;
+                    if c != b' ' {
+                        break c;
+                    }
+                };
+                if c.to_ascii_uppercase() != want {
+                    hit = false;
+                    break;
+                }
+            }
+            if hit {
+                return Some((code, pos));
+            }
+        }
+        p += len;
+    }
+    None
+}
+
+/// 1 行に現れる予約語のトークンを、現れた順に返す (E2E の網羅チェック用)。
+///
+/// 照合は [`match_keyword`] で行う (式の中かどうかは区別しない)。
+/// - 文字列リテラル (`"…"`) の中は読まない (`"` 自体は [`TOKEN_STRING`] として返す)
+/// - `REM` と `'` より後ろは読まない
+/// - 数値 (10 進、`#` の 16 進、`` ` `` の 2 進) は読み飛ばす
+/// - 予約語でない文字 (変数名など) は 1 文字ずつ飛ばす
+pub fn keywords_in_line(line: &[u8]) -> Vec<u16> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < line.len() {
+        let c = line[i];
+        if c == b' ' || c == b':' {
+            i += 1;
+        } else if c.is_ascii_digit() {
+            i = skip_while(line, i, |c| c.is_ascii_digit());
+        } else if c == b'#' {
+            i = skip_while(line, i + 1, |c| c.is_ascii_hexdigit());
+        } else if c == b'`' {
+            i = skip_while(line, i + 1, |c| c == b'0' || c == b'1');
+        } else if let Some((code, end)) = match_keyword(line, i, false) {
+            out.push(code);
+            if code == TOKEN_REM_1 || code == TOKEN_REM_2 {
+                break;
+            }
+            i = if code == TOKEN_STRING {
+                skip_while(line, end, |c| c != b'"') + 1
+            } else {
+                end
+            };
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+fn skip_while(line: &[u8], mut i: usize, f: impl Fn(u8) -> bool) -> usize {
+    while i < line.len() && f(line[i]) {
+        i += 1;
+    }
+    i
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keywords_skip_string_and_rem() {
+        assert_eq!(
+            keywords_in_line(b"10 ?\"GOTO\":REM PRINT"),
+            [TOKEN_PRINT_1, TOKEN_STRING, TOKEN_REM_1]
+        );
+        assert_eq!(keywords_in_line(b"20 'LIST"), [TOKEN_REM_2]);
+    }
+
+    #[test]
+    fn keywords_split_glued_words() {
+        assert_eq!(
+            keywords_in_line(b"FOR I=0TOK"),
+            [TOKEN_FOR, TOKEN_EQ, TOKEN_TO]
+        );
+        assert_eq!(keywords_in_line(b"LC X,21"), [TOKEN_LOCATE_1, TOKEN_COMMA]);
+    }
+
+    #[test]
+    fn keywords_skip_numbers() {
+        // #ABC の C や `101 の 1 を予約語・変数として読まない
+        assert_eq!(keywords_in_line(b"A=#FC+`101"), [TOKEN_EQ, TOKEN_PLUS]);
+    }
+}

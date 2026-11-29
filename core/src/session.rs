@@ -35,6 +35,10 @@ const MAX_STEPS_PER_FRAME: usize = 2000;
 /// バックグラウンド放置からの復帰時に PSG/frames が一気に進むのを防ぐ。
 const MAX_CATCHUP_TICKS: u32 = 8;
 
+/// WAIT の期限と時刻を比べるときの許容幅 (ms)。フレームごとに足していく時刻は
+/// 小数の誤差で期限よりわずかに小さくなることがあり、そのままだと 1 フレーム遅れる。
+const WAIT_EPSILON_MS: f64 = 1e-6;
+
 /// IchigoJam 標準準拠の F1-F9 コマンド割当。bool は「Enter まで自動実行するか」。
 /// false のものはカーソルを残し、ユーザがスロット番号などを続けて入力できる。
 const FKEY_BINDINGS: [(&str, bool); 9] = [
@@ -93,6 +97,9 @@ pub struct Session {
     next_tick_ms: Option<f64>,
     /// WAIT の実時間終了予定時刻 (ms)。
     wait_until_ms: Option<f64>,
+    /// 最後に [`Self::tick`] が受け取った時刻 (ms)。フレームの外 (Enter で RUN したときの
+    /// 最初の実行) で積まれた WAIT も、この時刻から数える。
+    last_tick_ms: Option<f64>,
     /// 応答待ちのリクエストの番号と、待ち始めた時刻 (ms)。タイムアウト判定に使う。
     http_started: Option<(u32, f64)>,
     /// 即時実行の `GET` で受け取り、キー入力として流し込む残りのバイト列。
@@ -109,6 +116,7 @@ impl Session {
             suppress_next_ok: false,
             next_tick_ms: None,
             wait_until_ms: None,
+            last_tick_ms: None,
             http_started: None,
             pending_feed: VecDeque::new(),
         };
@@ -152,6 +160,7 @@ impl Session {
     /// 実行中プログラムの継続実行を行う。プログラムがエラーで停止したときは
     /// その理由を返す (画面へのエラーメッセージは出力済み)。
     pub fn tick(&mut self, now_ms: f64) -> Option<BasicError> {
+        self.last_tick_ms = Some(now_ms);
         let next = self.next_tick_ms.get_or_insert(now_ms);
         // 60Hz tick を実時間に同期して必要回数進める。大きく遅れたら追いつく
         // のを諦めて基準をリセット (バックグラウンド放置後のバースト防止)。
@@ -167,17 +176,12 @@ impl Session {
         }
 
         if let Some(deadline) = self.wait_until_ms {
-            if now_ms >= deadline {
+            if now_ms + WAIT_EPSILON_MS >= deadline {
                 self.wait_until_ms = None;
             }
         }
-        // BASIC 側で積まれた WAIT を実時間の期限へ変換する。
-        if self.machine.wait_frames > 0 {
-            let extra = FRAME_MS * f64::from(self.machine.wait_frames);
-            let base = self.wait_until_ms.unwrap_or(now_ms);
-            self.wait_until_ms = Some(base + extra);
-            self.machine.wait_frames = 0;
-        }
+        // 即時実行 (Enter) の WAIT は時刻が分からないので、このフレームから数える。
+        self.arm_wait(now_ms);
         // 待機中 (WAIT・LIST の一時停止) の ESC は待たずに効かせる。実機の `IJB_wait` も
         // ESC で待機を打ち切る。止めるのは次の step (Break) が行う。
         if self.machine.is_esc_pressed {
@@ -193,6 +197,9 @@ impl Session {
             && !self.machine.is_awaiting_network()
         {
             err = self.step_chunk();
+            // このフレームで実行した WAIT は、実行したこのフレームから数える
+            // (実機の `IJB_wait` は呼んだ時点から n×1/60 秒待つ)。
+            self.arm_wait(now_ms);
         }
         // REPL へ戻ったら、GET で受け取った応答をキー入力として流し込む。
         let feed_err = self.feed_pending_input();
@@ -202,6 +209,16 @@ impl Session {
         // 行わないと、コマンド実行後に次のキー入力まで点滅カーソルが出ない。
         self.sync_before_input();
         err
+    }
+
+    /// BASIC 側で積まれた WAIT を、`now_ms` から数えた実時間の期限へ変換する。
+    fn arm_wait(&mut self, now_ms: f64) {
+        if self.machine.wait_frames > 0 {
+            let extra = FRAME_MS * f64::from(self.machine.wait_frames);
+            let base = self.wait_until_ms.unwrap_or(now_ms);
+            self.wait_until_ms = Some(base + extra);
+            self.machine.wait_frames = 0;
+        }
     }
 
     /// Enter キー 1 押下ぶんの処理。実行中は inkey_queue (INKEY/INPUT) へ、INPUT
@@ -363,7 +380,10 @@ impl Session {
     /// 実行完了の "OK" を表示する。直前の F1 (CLS) が抑止を予約していれば
     /// 表示せずに予約を消費する。
     fn print_ok_unless_suppressed(&mut self) {
-        if !std::mem::take(&mut self.suppress_next_ok) {
+        let suppressed = std::mem::take(&mut self.suppress_next_ok);
+        let skipped = std::mem::take(&mut self.machine.is_ok_prompt_skipped);
+        // `OK 2` (応答を出さない) のあいだも出さない (本家 main.c の `!noresmode`)
+        if !suppressed && !skipped && !self.machine.is_quiet_mode {
             self.machine.put_str("OK\n");
         }
     }
@@ -382,7 +402,13 @@ impl Session {
         self.is_running = true;
         self.machine.is_program_running = true;
         if self.wait_until_ms.is_none() {
-            return self.step_chunk();
+            let err = self.step_chunk();
+            // フレームの外で実行した WAIT は、最後のフレームの時刻から数える
+            // (まだフレームが来ていなければ、次の tick がそのフレームの時刻で数える)。
+            if let Some(t_ms) = self.last_tick_ms {
+                self.arm_wait(t_ms);
+            }
+            return err;
         }
         None
     }
@@ -592,11 +618,17 @@ impl Session {
         self.is_running = true;
     }
 
-    /// INPUT 入力中の ESC 中断。代入せずに入力待ちを解除し REPL へ戻る。
+    /// INPUT 入力中の ESC 中断。代入せずに入力待ちを解除し、Break で止まって REPL へ戻る。
+    ///
+    /// 本家は INPUT から戻ったあと stopExecute で ERR_BREAK にするので、OK は出さず、
+    /// エラー表示 (`OK 2` のあいだは出さない) だけが出る。実行中の ESC と同じ経路を
+    /// 通すため、ESC が押された状態で 1 文だけ進める (最初の確認で Break になる)。
     fn cancel_input(&mut self) {
         self.input_origin = None;
         self.machine.cancel_input();
-        self.machine.put_str("OK\n");
+        self.machine.is_esc_pressed = true;
+        let _ = self.machine.basic_step();
+        self.is_running = false;
         self.machine.is_esc_pressed = false;
     }
 
@@ -604,7 +636,7 @@ impl Session {
     ///
     /// `is_program_running` を立てることで `input_putc`/`input_control` が
     /// 実行中の対話編集を無視する。判定に `pc` を使えないのが要点で、`pc` は
-    /// STOP/ESC ブレーク後も CONT 用に残るため、停止しても入力が復活しなく
+    /// ESC ブレーク後も CONT 用に残るため、停止しても入力が復活しなく
     /// なってしまう。非実行 (REPL) 中は挿入/上書きモードを同期しカーソルを
     /// 表示する。
     fn sync_before_input(&mut self) {

@@ -24,6 +24,7 @@ core/
 │   ├── errors.rs        # BASIC エラー型 (IchigoJam 標準のエラー番号互換 + 拡張)
 │   └── font.rs          # 日本語フォント (256 文字 × 8x8)
 └── tests/                # 機能別結合テスト (common ヘルパー共有)
+    └── e2e/              # E2E テスト (ゲームを打ち込み、キーで操作して確かめる)
 ```
 
 ## 移植範囲
@@ -32,7 +33,7 @@ core/
 
 ### 実装済み
 
-- コマンド: PRINT (`?`), LET, IF / THEN / ELSE, FOR / NEXT, GOTO, GOSUB / RETURN (`GSB` / `RTN`), END / STOP, CONT, REM (`'`), INPUT, LIST, NEW, RUN, RENUM, RESET, HELP, OK, CLV (`CLEAR`), CLS, CLT, CLK, CLP, LOAD, SAVE, LRUN, FILES, LED, POKE, COPY, LOCATE (`LC`), SCROLL, WAIT, DRAW, BEEP, PLAY, TEMPO, SRND, VIDEO, KBD
+- コマンド: PRINT (`?`), LET, IF / THEN / ELSE, FOR / NEXT, GOTO, GOSUB / RETURN (`GSB` / `RTN`), END, CONT, REM (`'`), INPUT, LIST, NEW, RUN, RENUM, RESET, HELP, OK, CLV (`CLEAR`), CLS, CLT, CLK, CLP, LOAD, SAVE, LRUN, FILES, LED, POKE, COPY, LOCATE (`LC`), SCROLL, WAIT, DRAW, BEEP, PLAY, TEMPO, SRND, VIDEO, KBD
 - 関数: ABS, RND, PEEK, INKEY, TICK, FREE, VER, LEN, FILE, LINE, POS, SOUND, BTN, SCR, VPEEK, POINT, SIN, COS, ASC, CHR$ / STR$ / DEC$ / HEX$ / BIN$
 
 実機との違い:
@@ -45,7 +46,7 @@ core/
 
 実行すると Syntax error になる。
 
-- コマンド: OUT, CLO, PWM, DAC, UART, BPS, SLEEP, IOT.OUT, WS.LED
+- コマンド: OUT, CLO, PWM, DAC, UART, BPS, SLEEP, SWITCH, IOT.OUT, WS.LED, STOP (本家にも実装が無い)
 - 関数: IN, ANA, USR, I2CR, I2CW, IOT.IN
 
 ## ichigocrate 独自拡張
@@ -116,6 +117,14 @@ NET POST url,送信元,長さ,書き込み先,最大長
 
 ```bash
 cargo test -p ichigocrate-core
+```
+
+### E2E テスト
+
+`tests/e2e/` は、オリジナルのゲーム (`tests/e2e/programs/*.bas`) を貼り付けの経路で打ち込み、物理キーで操作して、画面・描画・音・LED を確かめる。操作の道具は `tests/e2e/driver.rs` の `Game`。期待値はゲームの仕様と本家ファームウェアのソースから決め、ichigocrate の今の出力は写さない。実装済みの予約語がどこかで使われていることも確かめる (`tests/e2e/coverage.rs`)。
+
+```bash
+cargo test -p ichigocrate-core --test e2e
 ```
 
 ## アーキテクチャ要点

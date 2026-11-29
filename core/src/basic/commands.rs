@@ -353,6 +353,12 @@ impl Machine {
         }
         self.expect_statement_end()?;
         self.is_quiet_mode = quiet;
+        // 即時実行なら、行をここで止めて OK も出さない (本家 command_ok の `_g.err = -1`)。
+        // プログラムの中では何もせず続ける。
+        if !self.pc_in_list() {
+            self.pc = PC_NULL;
+            self.is_ok_prompt_skipped = true;
+        }
         Ok(())
     }
 
@@ -869,14 +875,20 @@ impl Machine {
         self.expect_statement_end()?;
 
         const PEEK_LEN: usize = SCREEN_W;
+        /// プログラムの 1 行の見出し (行番号 2 バイト + 長さ 1 バイト)。
+        const LINE_HEADER_LEN: usize = 3;
         let mut buf = [0u8; PEEK_LEN];
         for i in startn..=endn {
             if i < 0 {
                 continue;
             }
+            // 実機の SAVE はフラッシュの 1 セクタ全体を書くので、どのスロットも 32 バイト
+            // 読める。ここでは使っている分だけを保存するため、行の見出しが読めれば表示する
+            // (読めなかった残りは 0 で、行の終わりとして扱われる)。
+            buf.fill(0);
             let res = self.storage.as_mut().and_then(|s| s.peek(i as u8, &mut buf));
             let b = self.put_num(i as i32);
-            if res.is_some_and(|n| n >= PEEK_LEN) {
+            if res.is_some_and(|n| n >= LINE_HEADER_LEN) {
                 let line_num = i16::from_le_bytes([buf[0], buf[1]]);
                 if line_num > 0 {
                     self.put_chr(b' ');
