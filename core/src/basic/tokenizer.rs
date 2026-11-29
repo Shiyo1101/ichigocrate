@@ -90,46 +90,9 @@ impl Machine {
             }
         } else {
             // トークンテーブル検索 (式モードでは予約語の一部のみマッチ)
-            let mut p = 0usize;
-            let mut matched = None;
-            for i in 0..N_TOKEN {
-                let len = TOKENS[p] as usize;
-                let code = i as u16 + N_TOKEN_OFFSET;
-                if self.is_expr_mode
-                    && code >= N_TOKEN_EXPRESSION
-                    && !EXPRESSION_EXTENSION_TOKENS.contains(&code)
-                {
-                    p += len;
-                    continue;
-                }
-                let mut hit = true;
-                for j in 1..len {
-                    let mut c2;
-                    loop {
-                        c2 = if self.pc < self.ram.len() {
-                            self.ram[self.pc]
-                        } else {
-                            0
-                        };
-                        self.pc += 1;
-                        if c2 != b' ' {
-                            break;
-                        }
-                    }
-                    if basic_toupper(c2) != TOKENS[p + j] {
-                        hit = false;
-                        break;
-                    }
-                }
-                if hit {
-                    matched = Some(i);
-                    break;
-                }
-                p += len;
-                self.pc = self.last_token_start_pc;
-            }
-            if let Some(i) = matched {
-                tok.code = i as u16 + N_TOKEN_OFFSET;
+            if let Some((code, end)) = match_keyword(&self.ram, self.pc, self.is_expr_mode) {
+                tok.code = code;
+                self.pc = end;
             } else if c.is_ascii_uppercase() {
                 self.pc += 1;
                 tok.code = TOKEN_VAR;
