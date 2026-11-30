@@ -25,7 +25,7 @@ use crate::net::{
 use crate::ram::{OFFSET_RAM_VRAM, SIZE_RAM_VRAM};
 use crate::{exec_line_bytes, LineOutcome};
 
-/// IchigoJam の論理 1 フレーム = 1/60 秒 (ミリ秒)。
+/// IchigoCrate の論理 1 フレーム = 1/60 秒 (ミリ秒)。
 pub const FRAME_MS: f64 = 1000.0 / 60.0;
 
 /// 1 フレームで進める最大文数。無限ループのプログラムでも UI を凍結させない。
@@ -79,7 +79,7 @@ pub fn is_edit_control_code(c: u8) -> bool {
     )
 }
 
-/// IchigoJam VM 1 台ぶんの実行セッション。
+/// ichigocrate 1 台ぶんの実行セッション。
 ///
 /// `machine` は描画 (VRAM/PCG)・キー押下状態 (BTN)・keymap 参照などのために
 /// フロントエンドから直接読み書きしてよいが、実行状態 (プログラム開始/停止・
@@ -390,7 +390,7 @@ impl Session {
 
     /// 行実行が `Executed` を返した後の共通処理。
     ///
-    /// IchigoJam は実行後も pc を非 NULL に残し後続の step で完了する設計
+    /// 本家 IchigoJam は実行後も pc を非 NULL に残し後続の step で完了する設計
     /// なので、即時文はここで 1 フレーム分まで同期実行して完了させる。
     /// 終わらなければ (RUN の無限ループ等) is_running を立ててフレーム側へ
     /// 委譲し、UI を固めない。

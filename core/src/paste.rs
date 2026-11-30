@@ -1,6 +1,6 @@
-//! 貼り付けたテキストを、IchigoJam で打ち込める形に整える。
+//! 貼り付けたテキストを、IchigoCrate で打ち込める形に整える。
 //!
-//! ホストのクリップボードから受け取った文字列 (UTF-8) を IchigoJam の文字コードへ
+//! ホストのクリップボードから受け取った文字列 (UTF-8) を IchigoCrate の文字コードへ
 //! 変換し、[`crate::session::Session::queue_paste`] でキー入力として流し込める
 //! バイト列にする。あわせて、確認画面に出すための情報 (行数・注意点) を集める。
 
@@ -9,10 +9,10 @@ use crate::ram::N_LINEBUF;
 /// 1 行に打ち込める最大の文字数 (行バッファの大きさ - 終端)。
 pub const MAX_LINE_CHARS: usize = N_LINEBUF - 1;
 
-/// 半角カナ (U+FF61〜U+FF9F) が IchigoJam の文字コードで始まる位置 (0xA1〜0xDF)。
+/// 半角カナ (U+FF61〜U+FF9F) が IchigoCrate の文字コードで始まる位置 (0xA1〜0xDF)。
 const HALFWIDTH_KANA_FIRST: u32 = 0xFF61;
 const HALFWIDTH_KANA_LAST: u32 = 0xFF9F;
-const ICHIGOJAM_KANA_FIRST: u8 = 0xA1;
+const ICHIGOCRATE_KANA_FIRST: u8 = 0xA1;
 
 /// 貼り付けの準備結果。
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -27,7 +27,7 @@ pub struct PreparedPaste {
     pub immediate_lines: Vec<String>,
     /// [`MAX_LINE_CHARS`] を超える行の数。行の後ろが切れる。
     pub long_lines: usize,
-    /// IchigoJam で表せないため飛ばした文字の数。
+    /// IchigoCrate で表せないため飛ばした文字の数。
     pub skipped_chars: usize,
 }
 
@@ -42,7 +42,7 @@ impl PreparedPaste {
 ///
 /// - 改行は CRLF / CR / LF のどれでもよい。空行と行末の空白は捨てる
 /// - タブは空白にする
-/// - 印字可能な ASCII はそのまま、半角カナは IchigoJam のカナの文字コードにする。
+/// - 印字可能な ASCII はそのまま、半角カナは IchigoCrate のカナの文字コードにする。
 ///   それ以外 (全角文字・絵文字・制御文字など) は飛ばして数える
 pub fn prepare_paste(text: &str) -> PreparedPaste {
     let mut out = PreparedPaste::default();
@@ -50,7 +50,7 @@ pub fn prepare_paste(text: &str) -> PreparedPaste {
     for raw in normalized.split('\n') {
         let mut line = Vec::with_capacity(raw.len());
         for c in raw.chars() {
-            match to_ichigojam(c) {
+            match to_ichigocrate(c) {
                 Some(b) => line.push(b),
                 None => out.skipped_chars += 1,
             }
@@ -83,8 +83,8 @@ pub fn prepare_paste(text: &str) -> PreparedPaste {
     out
 }
 
-/// 1 文字を IchigoJam の文字コードにする。表せなければ `None`。
-fn to_ichigojam(c: char) -> Option<u8> {
+/// 1 文字を IchigoCrate の文字コードにする。表せなければ `None`。
+fn to_ichigocrate(c: char) -> Option<u8> {
     match c {
         '\t' => Some(b' '),
         ' '..='~' => Some(c as u8),
@@ -92,7 +92,7 @@ fn to_ichigojam(c: char) -> Option<u8> {
             let code = u32::from(c);
             (HALFWIDTH_KANA_FIRST..=HALFWIDTH_KANA_LAST)
                 .contains(&code)
-                .then(|| ICHIGOJAM_KANA_FIRST + (code - HALFWIDTH_KANA_FIRST) as u8)
+                .then(|| ICHIGOCRATE_KANA_FIRST + (code - HALFWIDTH_KANA_FIRST) as u8)
         }
     }
 }

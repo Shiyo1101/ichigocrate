@@ -1,7 +1,7 @@
 //! IchigoCrate デスクトップフロントエンド (egui + cpal)
 //!
 //! - VRAM を画像化して描画
-//! - キーボード入力を IchigoJam の制御コードに変換してマシンに渡す
+//! - キーボード入力を IchigoCrate の制御コードに変換してマシンに渡す
 //! - PSG の現在周波数を矩形波として cpal で再生
 //! - ichigocrate 拡張 `GET` の HTTPS 通信 ([`http`])
 //! - プログラムの貼り付け (Cmd+V / Ctrl+V、確認モーダルつき: [`paste_dialog`])
@@ -17,7 +17,7 @@ use std::sync::{atomic::Ordering, Arc};
 use atomic_float::AtomicF32;
 use std::time::{Duration, Instant};
 
-/// IchigoJam の論理 1 フレーム = 1/60 秒
+/// IchigoCrate の論理 1 フレーム = 1/60 秒
 const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 60);
 
 /// アイドル時 (REPL 待機) の再描画間隔。この状態で変化しうるのはカーソル

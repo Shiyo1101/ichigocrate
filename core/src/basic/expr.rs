@@ -359,7 +359,7 @@ impl Machine {
 }
 
 /// シフト量を i16 全域 (負値や ±16 超) で受けても panic せずに結果を返す。
-/// シフト量の絶対値が 16 以上になる場合は IchigoJam の値域 (16bit) を
+/// シフト量の絶対値が 16 以上になる場合は IchigoCrate の値域 (16bit) を
 /// 越えるので 0 として扱う。`right=true` は SHIFT_R、`false` は SHIFT_L。
 /// シフト方向は v2 の符号で反転する (例: SHIFT_R で v2<0 なら左シフト)。
 fn shift_signed(value: i16, v2: i16, right: bool) -> i16 {

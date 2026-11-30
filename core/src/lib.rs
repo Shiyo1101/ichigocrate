@@ -1,4 +1,4 @@
-//! ichigocrate-core: IchigoJam BASIC を Rust に移植した仮想マシン本体。
+//! ichigocrate-core: IchigoJam BASIC を Rust に移植したインタプリタ本体。
 //!
 //! - 言語: 日本語フォント版 (LANG_JP)
 //! - バージョン: 1.4.3 ベース
@@ -44,7 +44,7 @@ pub enum LineOutcome {
 
 /// REPL: 入力された 1 行を生バイト列として実行する。
 ///
-/// `line` は IchigoJam の文字コード (ASCII 0x00-0x7F + グラフィック文字
+/// `line` は IchigoCrate の文字コード (ASCII 0x00-0x7F + グラフィック文字
 /// 0x80-0xFF) のバイト列。RAM_LINEBUF にコピーした上で `basic_execute` を
 /// 呼び出す。RUN や GOTO 等で実行が LIST 領域に移った場合は
 /// `Ok(LineOutcome::Executed)` で即返るので、必要なら毎フレーム

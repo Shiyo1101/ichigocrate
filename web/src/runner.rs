@@ -1,4 +1,4 @@
-//! `<canvas>` へ白黒画面をそのまま転送しながら VM を駆動する受動ランナー本体。
+//! `<canvas>` へ白黒画面をそのまま転送しながら core を駆動する受動ランナー本体。
 //!
 //! 実行状態機械 (REPL/RUN/INPUT/WAIT) は core の [`Session`] が持ち、ここは
 //! ブラウザイベントの変換・canvas 描画・JS コールバックだけを担う。
@@ -18,7 +18,7 @@ use crate::keymap::{code_to_btn_code, code_to_hid};
 use crate::output::{screen_text, OutputTracker};
 use crate::storage::WebStorage;
 
-/// IchigoJam VM を 1 つ抱えるランナー。JS から `new IchigoCrateRunner(canvas)` で生成。
+/// ichigocrate を 1 台抱えるランナー。JS から `new IchigoCrateRunner(canvas)` で生成。
 #[wasm_bindgen]
 pub struct IchigoCrateRunner {
     /// 実行状態機械 (REPL/RUN/INPUT/WAIT) を持つ core 共通セッション。
@@ -224,7 +224,7 @@ impl IchigoCrateRunner {
         self.output.mark_emitted(&self.session.machine);
     }
 
-    /// INKEY()/BTN() 用の物理キー押下。`code` は IchigoJam キーコード
+    /// INKEY()/BTN() 用の物理キー押下。`code` は IchigoCrate のキーコード
     /// (例: 28=←, 32=スペース, 88='X')。
     #[wasm_bindgen(js_name = "keyDown")]
     pub fn key_down(&mut self, code: u8) {

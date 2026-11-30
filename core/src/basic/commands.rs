@@ -1183,7 +1183,7 @@ impl Machine {
     // ---- PSG (BEEP / PLAY / TEMPO) ----
 
     pub(super) fn command_beep(&mut self) -> BResult<()> {
-        // 既定値は IchigoJam 標準の TONE=10, LEN=3。
+        // 既定値は本家 IchigoJam 標準の TONE=10, LEN=3。
         let code = self.token_get().code;
         self.token_back();
         let (tone, len) = if code == TOKEN_NULL || code == TOKEN_ELSE {
