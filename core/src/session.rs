@@ -79,7 +79,7 @@ pub fn is_edit_control_code(c: u8) -> bool {
     )
 }
 
-/// IchigoJam VM 1 台ぶんの実行セッション。
+/// ichigocrate 1 台ぶんの実行セッション。
 ///
 /// `machine` は描画 (VRAM/PCG)・キー押下状態 (BTN)・keymap 参照などのために
 /// フロントエンドから直接読み書きしてよいが、実行状態 (プログラム開始/停止・

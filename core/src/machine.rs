@@ -4,7 +4,7 @@
 // https://github.com/IchigoJam/ichigojam-firm/blob/main/IchigoJam_BASIC/random.h
 // https://github.com/IchigoJam/ichigojam-firm/blob/main/IchigoJam_BASIC/basic.h
 
-//! IchigoJam 仮想マシンの中核状態。
+//! IchigoJam BASIC インタプリタの中核状態。
 //!
 //! 元実装はグローバル変数の集合だが、本移植では `Machine` 構造体に集約し
 //! `&mut self` 経由で操作する。
@@ -43,7 +43,7 @@ pub struct Token {
     pub value: i16,
 }
 
-/// IchigoJam BASIC 仮想マシン。
+/// IchigoJam BASIC インタプリタの状態 (RAM・画面・実行位置など)。
 ///
 /// 公開フィールドはホスト (UI / テスト) が直接参照する必要のあるものだけ。
 /// それ以外はクレート内専用 (`pub(crate)`) で、外部からはアクセサ経由で
