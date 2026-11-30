@@ -2,6 +2,37 @@
 
 このリポジトリで作業するエージェント (と開発者) 向けのメモ。
 
+## 確認のコマンド
+
+CI (`.github/workflows/ci.yml`) と同じ確認を手元で回す。Rust のバージョンは `rust-toolchain.toml` で固定している。
+
+```bash
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo build -p ichigocrate-web --target wasm32-unknown-unknown
+```
+
+整形 (`cargo fmt --all -- --check`) は、変更前から差分の出るファイルがいくつかある。全体を整形すると関係ない差分が混ざるので、触ったファイルだけを整形する。
+
+## 名前
+
+- 「IchigoJam」は株式会社 jig.jp の登録商標。**このプロジェクト自身は IchigoCrate と書き、IchigoJam とは呼ばない** (コメント・ドキュメント・画面の文言・関数名も)
+- 「IchigoJam」と書くのは、元のファームウェアや実機をあえて指すときだけ (「IchigoJam 標準と互換」「実機 IchigoJam」「本家の〜」など)
+- コード中の「実機」は IchigoJam のハードウェアを指す
+
+## 元のファームウェアとの関係
+
+- 移植元は [ichigojam-firm](https://github.com/IchigoJam/ichigojam-firm) (`IchigoJam_BASIC/basic.h` などの BASIC 本体と、`IchigoJam_P` などの機種ごとの実装)。**動きはこのソースで確かめてから実装・修正する**。推測や今の出力を正解にしない
+- 再現できないハードウェアの命令・関数 (GPIO、USR など) は、何もしない処理で済ませず **Syntax error にする**。そのうえで core/README の「未実装」に書く。本家にも実装が無いもの (STOP など) も同じ
+- ichigocrate 独自の拡張 (GET / POST / NET など) は、本家のトークン番号と重ならないよう末尾に足す (`core/src/tokens.rs`)
+- GET / POST の安全上の決まり (https のみ、内部ネットワークへつながないなど) は、core/README・app/README・web/README の「GET / POST」の節にある。通信まわりを変えるときは先に読む
+
+## コミット
+
+- コミットメッセージは日本語で、`種類(範囲): 内容` の形にする (例: `fix(core): …`、`test(core): …`、`docs: …`、`ci: …`)。範囲は `core` / `app` / `web` / `samples` など
+- 不具合の修正は、先に失敗するテストを書いて、修正前に失敗することを確かめてから直す。修正のコミットには、そのテストを含める
+- E2E などの別の作業の途中で見つけた core の不具合は、その作業とは別のコミットで直す
+
 ## E2E テスト (`core/tests/e2e/`)
 
 オリジナルのゲームを打ち込み、キーで操作して、画面と動作が正しいかを確かめる。
