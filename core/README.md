@@ -11,6 +11,7 @@ core/
 │   ├── machine.rs       # Machine 構造体 (元 GLOBAL + RAM) と Storage トレイト
 │   ├── session.rs       # ホスト共通の実行状態機械 (REPL / RUN / INPUT / WAIT / GET・POST / 60Hz tick)
 │   ├── net.rs           # ichigocrate 拡張 GET・POST: URL 検証・HttpClient トレイト・接続先の判定
+│   ├── paste.rs         # 貼り付けたテキストを IchigoJam の文字コードに整える
 │   ├── basic.rs         # 実行ループと文のディスパッチ
 │   ├── basic/           # tokenizer / expr (式評価) / commands (各文) / sin
 │   ├── screen.rs        # VRAM 操作 + ピクセル描画
@@ -20,11 +21,11 @@ core/
 │   ├── keycodes.rs      # 制御コード/キーコード定数 (画面・入力・BTN 共通)
 │   ├── keymap.rs        # HID キーコード → ASCII 変換表 (US/JA)
 │   ├── romajikana.rs    # ローマ字 → 半角カナ変換
-│   ├── tokens.rs        # トークン定義 (v1.4.3)
+│   ├── tokens.rs        # トークン定義 (v1.5 互換)
 │   ├── errors.rs        # BASIC エラー型 (IchigoJam 標準のエラー番号互換 + 拡張)
 │   └── font.rs          # 日本語フォント (256 文字 × 8x8)
 └── tests/                # 機能別結合テスト (common ヘルパー共有)
-    └── e2e/              # E2E テスト (ゲームを打ち込み、キーで操作して確かめる)
+    └── e2e/              # E2E テスト (説明はリポジトリ直下の AGENTS.md)
 ```
 
 ## 移植範囲
@@ -117,14 +118,6 @@ NET POST url,送信元,長さ,書き込み先,最大長
 
 ```bash
 cargo test -p ichigocrate-core
-```
-
-### E2E テスト
-
-`tests/e2e/` は、オリジナルのゲーム (`tests/e2e/programs/*.bas`) を貼り付けの経路で打ち込み、物理キーで操作して、画面・描画・音・LED を確かめる。操作の道具は `tests/e2e/driver.rs` の `Game`。期待値はゲームの仕様と本家ファームウェアのソースから決め、ichigocrate の今の出力は写さない。実装済みの予約語がどこかで使われていることも確かめる (`tests/e2e/coverage.rs`)。
-
-```bash
-cargo test -p ichigocrate-core --test e2e
 ```
 
 ## アーキテクチャ要点
