@@ -224,7 +224,7 @@ impl IchigoCrateRunner {
         self.output.mark_emitted(&self.session.machine);
     }
 
-    /// INKEY()/BTN() 用の物理キー押下。`code` は IchigoJam キーコード
+    /// INKEY()/BTN() 用の物理キー押下。`code` は IchigoCrate のキーコード
     /// (例: 28=←, 32=スペース, 88='X')。
     #[wasm_bindgen(js_name = "keyDown")]
     pub fn key_down(&mut self, code: u8) {

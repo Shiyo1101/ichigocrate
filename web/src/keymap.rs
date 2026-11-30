@@ -1,4 +1,4 @@
-//! `KeyboardEvent` から IchigoJam が解する各種コードへの変換。
+//! `KeyboardEvent` から IchigoCrate が解する各種コードへの変換。
 //!
 //! 物理キー位置 (`KeyboardEvent.code`) で keymap を引くことで、`KBD` コマンドの
 //! US/JA 切替が OS の入力レイアウトに依らず効くようにする入り口。

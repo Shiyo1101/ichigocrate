@@ -4,7 +4,7 @@
 // https://github.com/IchigoJam/ichigojam-firm/blob/main/IchigoJam_BASIC/random.h
 // https://github.com/IchigoJam/ichigojam-firm/blob/main/IchigoJam_BASIC/basic.h
 
-//! IchigoJam BASIC インタプリタの中核状態。
+//! IchigoCrate の BASIC インタプリタの中核状態。
 //!
 //! 元実装はグローバル変数の集合だが、本移植では `Machine` 構造体に集約し
 //! `&mut self` 経由で操作する。
@@ -43,7 +43,7 @@ pub struct Token {
     pub value: i16,
 }
 
-/// IchigoJam BASIC インタプリタの状態 (RAM・画面・実行位置など)。
+/// IchigoCrate の BASIC インタプリタの状態 (RAM・画面・実行位置など)。
 ///
 /// 公開フィールドはホスト (UI / テスト) が直接参照する必要のあるものだけ。
 /// それ以外はクレート内専用 (`pub(crate)`) で、外部からはアクセサ経由で
@@ -635,7 +635,7 @@ impl Machine {
     }
 
     /// HID キーコード (USB usage ID 0..=0x67) と修飾キー状態から、現在の
-    /// `keyboard_id` に応じた US/JA テーブルを引いて IchigoJam 内部コードを
+    /// `keyboard_id` に応じた US/JA テーブルを引いて IchigoCrate 内部コードを
     /// 返す。0 はそのキーに対する出力が無いことを表す (ホスト側で無視)。
     /// ホスト (eframe など物理キーが取れる UI) がキー入力を文字へ翻訳する
     /// 唯一の経路。
@@ -746,7 +746,7 @@ impl Machine {
     }
 
     /// 対話入力で得た 1 行 (`line`) を `INPUT` の代入先へ反映し、入力待ちを
-    /// 解除する。`line` は IchigoJam 文字コードの生バイト列で、式として評価
+    /// 解除する。`line` は IchigoCrate 文字コードの生バイト列で、式として評価
     /// した結果を変数へ代入する。
     ///
     /// 評価には LINEBUF を一時利用するため、呼出前の LINEBUF 内容・トークナイザ
@@ -840,7 +840,7 @@ pub fn strlen8(ram: &[u8], start: usize) -> usize {
     i - start
 }
 
-/// IchigoJam の `calcDiv`: 切り捨て除算 (符号付き)。Rust 標準の `/` と同じ
+/// 本家 IchigoJam の `calcDiv`: 切り捨て除算 (符号付き)。Rust 標準の `/` と同じ
 /// 動作。呼出元がゼロ除算を防ぐ前提。
 #[inline]
 pub fn calc_div(n: i32, m: i32) -> i32 {

@@ -1,6 +1,6 @@
 # ichigocrate-core
 
-IchigoJam BASIC インタプリタ本体。REPL・プログラム実行・INPUT 対話・WAIT といった実行状態の管理まで core に持ち、画面の色付け・キーイベントの変換・音声出力・ファイル保存先といったホスト依存の処理はフロントエンド ([app](../app), [web](../web)) に委譲する。
+IchigoCrate の BASIC インタプリタ本体。REPL・プログラム実行・INPUT 対話・WAIT といった実行状態の管理まで core に持ち、画面の色付け・キーイベントの変換・音声出力・ファイル保存先といったホスト依存の処理はフロントエンド ([app](../app), [web](../web)) に委譲する。
 
 ## ディレクトリ構成
 
@@ -11,7 +11,7 @@ core/
 │   ├── machine.rs       # Machine 構造体 (元 GLOBAL + RAM) と Storage トレイト
 │   ├── session.rs       # ホスト共通の実行状態機械 (REPL / RUN / INPUT / WAIT / GET・POST / 60Hz tick)
 │   ├── net.rs           # ichigocrate 拡張 GET・POST: URL 検証・HttpClient トレイト・接続先の判定
-│   ├── paste.rs         # 貼り付けたテキストを IchigoJam の文字コードに整える
+│   ├── paste.rs         # 貼り付けたテキストを IchigoCrate の文字コードに整える
 │   ├── basic.rs         # 実行ループと文のディスパッチ
 │   ├── basic/           # tokenizer / expr (式評価) / commands (各文) / sin
 │   ├── screen.rs        # VRAM 操作 + ピクセル描画

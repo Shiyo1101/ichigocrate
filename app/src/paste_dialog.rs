@@ -1,8 +1,8 @@
 //! プログラムの貼り付け (Cmd+V / Ctrl+V) の確認モーダル。
 //!
 //! 貼り付けたテキストをいきなり打ち込まず、行数・中身・注意点を見せてから流し込む。
-//! 見た目は IchigoJam の画面に合わせ、黒地に白の枠・等幅フォント・英大文字にする
-//! (アプリに日本語フォントは入れていない)。プレビューは IchigoJam のフォントで、
+//! 見た目は IchigoCrate の画面に合わせ、黒地に白の枠・等幅フォント・英大文字にする
+//! (アプリに日本語フォントは入れていない)。プレビューは IchigoCrate の画面と同じフォントで、
 //! 画面と同じ 32 文字幅で折り返して描くので、カナやグラフィック文字もそのまま見える。
 
 use eframe::egui;
@@ -12,10 +12,10 @@ use ichigocrate_core::font::CHAR_PATTERN_JP;
 use ichigocrate_core::paste::{PreparedPaste, MAX_LINE_CHARS};
 use ichigocrate_core::SCREEN_W;
 
-/// モーダルの幅 (ウィンドウは IchigoJam の画面 800px 程度に合わせてある)。
+/// モーダルの幅 (ウィンドウは IchigoCrate の画面 800px 程度に合わせてある)。
 /// プレビュー (32 文字 × 8px × 2 倍 = 512px) が収まる幅にする。
 const DIALOG_WIDTH: f32 = 600.0;
-/// IchigoJam の文字の大きさ (px)。
+/// IchigoCrate の画面の文字の大きさ (px)。
 const GLYPH_SIZE: usize = 8;
 /// プレビューの拡大率 (整数倍にしてドットをくっきり見せる)。
 const PREVIEW_SCALE: f32 = 2.0;
@@ -196,7 +196,7 @@ impl PasteDialog {
         }
         if p.skipped_chars > 0 {
             warnings.push(format!(
-                "{} NOT AVAILABLE ON ICHIGOJAM WILL BE SKIPPED",
+                "{} NOT AVAILABLE ON ICHIGOCRATE WILL BE SKIPPED",
                 plural(p.skipped_chars, "CHAR")
             ));
         }
@@ -290,7 +290,7 @@ fn wrap_rows(bytes: &[u8]) -> Vec<&[u8]> {
         .collect()
 }
 
-/// 流し込むバイト列を IchigoJam のフォントで描いた画像 (白黒、1 文字 8×8 ドット)。
+/// 流し込むバイト列を IchigoCrate のフォントで描いた画像 (白黒、1 文字 8×8 ドット)。
 fn render_preview(bytes: &[u8]) -> ColorImage {
     let rows = wrap_rows(bytes);
     let width = SCREEN_W * GLYPH_SIZE;
@@ -341,7 +341,7 @@ mod tests {
         let prepared = prepare_paste(&format!("10 ?\"ｱ\"\n{long}"));
         let rows = wrap_rows(&prepared.bytes);
         assert_eq!(rows.len(), 3);
-        // カナは IchigoJam の文字コードのまま描く
+        // カナは IchigoCrate の文字コードのまま描く
         assert_eq!(rows[0], [b"10 ?\"".as_slice(), &[0xB1], b"\""].concat());
         assert_eq!(rows[2], b"1");
         let image = render_preview(&prepared.bytes);

@@ -240,7 +240,7 @@ pub fn backslash_key_hid(keyboard_id: u8) -> u8 {
     }
 }
 
-/// HID キーコード + 修飾キー → IchigoJam 内部コード。
+/// HID キーコード + 修飾キー → IchigoCrate 内部コード。
 /// `keyboard_id` 0 = US、それ以外 = JA (`KBD` コマンドの `!!n` 正規化と一致)。
 /// 0 はそのキーに対する出力が割り当てられていないことを表す。
 pub fn lookup(keyboard_id: u8, hid: u8, shift: bool, alt: bool) -> u8 {

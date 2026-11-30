@@ -22,7 +22,7 @@ pub const MAX_RESPONSE_BYTES: usize = SIZE_RAM_NET;
 /// POST で送る本文の上限 (バイト)。応答の上限とそろえる。超えたら Illegal argument。
 pub const MAX_REQUEST_BYTES: usize = MAX_RESPONSE_BYTES;
 
-/// POST の本文の種類 (`Content-Type`)。本文は IchigoJam の文字コードのままのバイト列で、
+/// POST の本文の種類 (`Content-Type`)。本文は IchigoCrate の文字コードのままのバイト列で、
 /// テキストとしては扱わない。
 pub const POST_CONTENT_TYPE: &str = "application/octet-stream";
 
@@ -35,7 +35,7 @@ const HTTPS_SCHEME: &str = "https://";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HttpMethod {
     Get,
-    /// 本文は解釈しないバイト列 (IchigoJam の文字コードのまま)。
+    /// 本文は解釈しないバイト列 (IchigoCrate の文字コードのまま)。
     /// `Content-Type: application/octet-stream` で送る。
     Post {
         body: Vec<u8>,

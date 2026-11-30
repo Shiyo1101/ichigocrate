@@ -25,7 +25,7 @@ mod driver_tests {
         assert!(g.screen().contains("HI"), "{}", g.screen());
     }
 
-    /// `.bas` の半角カナは IchigoJam のカナの文字コードで画面に出る。
+    /// `.bas` の半角カナは IchigoCrate のカナの文字コードで画面に出る。
     #[test]
     fn paste_converts_halfwidth_kana() {
         let mut g = Game::load("10 ?\"ｱ\"");
