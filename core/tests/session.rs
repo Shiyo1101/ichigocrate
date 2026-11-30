@@ -483,3 +483,31 @@ fn first_wait_after_typed_run_is_not_longer() {
     }
     assert_eq!(common::var(&s.machine, b'C'), 13, "毎フレーム 1 周する");
 }
+
+/// 描画の間隔がぶれても、`WAIT 1` のループは 1 秒に約 60 回まわる。
+/// ブラウザの requestAnimationFrame やデスクトップの再描画は、間隔が 1/60 秒から
+/// 毎回少しずれる (実測で 15.7〜17.6ms)。実時間の期限をぴったり比べると、早く来た
+/// フレームで期限に届かずもう 1 フレーム待ってしまい、ループが 3 割ほど遅くなっていた。
+#[test]
+fn wait_loop_keeps_60_per_second_with_jittered_frames() {
+    // (1 秒あたりの描画回数, ぶれの幅 ms)
+    for (hz, jitter_ms) in [(60.0, 1.0), (120.0, 0.5)] {
+        let mut s = new_session();
+        let _ = s.exec_line(b"10 C=C+1:WAIT 1:GOTO 10");
+        let _ = s.exec_line(b"RUN");
+        let interval = 1000.0 / hz;
+        let mut seed: u32 = 12345;
+        let ticks = (hz * 10.0) as u32; // 10 秒ぶん
+        for k in 1..=ticks {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+            let r = f64::from(seed >> 16) / 65535.0; // 0.0〜1.0
+            let t_ms = f64::from(k) * interval + (r * 2.0 - 1.0) * jitter_ms;
+            assert_eq!(s.tick(t_ms), None);
+        }
+        let c = common::var(&s.machine, b'C');
+        assert!(
+            (597..=602).contains(&c),
+            "{hz}Hz の描画で 10 秒: WAIT 1 のループは約 600 回のはず (実際 {c} 回)"
+        );
+    }
+}

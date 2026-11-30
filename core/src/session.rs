@@ -31,13 +31,9 @@ pub const FRAME_MS: f64 = 1000.0 / 60.0;
 /// 1 フレームで進める最大文数。無限ループのプログラムでも UI を凍結させない。
 const MAX_STEPS_PER_FRAME: usize = 2000;
 
-/// 1 回の tick で追いつく 60Hz tick の上限。これを超えて遅れたら追従を諦め、
-/// バックグラウンド放置からの復帰時に PSG/frames が一気に進むのを防ぐ。
-const MAX_CATCHUP_TICKS: u32 = 8;
-
-/// WAIT の期限と時刻を比べるときの許容幅 (ms)。フレームごとに足していく時刻は
-/// 小数の誤差で期限よりわずかに小さくなることがあり、そのままだと 1 フレーム遅れる。
-const WAIT_EPSILON_MS: f64 = 1e-6;
+/// 1 回の tick で追いつく PSG / `TICK()` の 60Hz tick の上限。バックグラウンド
+/// 放置からの復帰時に、音と TICK() が一気に進むのを防ぐ (WAIT の数え方には使わない)。
+const MAX_CATCHUP_TICKS: u64 = 8;
 
 /// IchigoJam 標準準拠の F1-F9 コマンド割当。bool は「Enter まで自動実行するか」。
 /// false のものはカーソルを残し、ユーザがスロット番号などを続けて入力できる。
@@ -93,13 +89,16 @@ pub struct Session {
     /// 次回の実行完了時に "OK" 表示を抑止するフラグ。F1 (CLS) は画面を消す
     /// のが目的なので、直後に "OK" が出ると空白画面にならず UX を損なう。
     suppress_next_ok: bool,
-    /// 60Hz tick を次に進める基準時刻 (ms)。`None` は初回 tick 未到達。
+    /// 次の 60Hz の境目の時刻 (ms)。`None` は初回 tick 未到達。
+    ///
+    /// 境目は最初の tick の時刻から半フレームずらして置く。描画の間隔 (rAF など) は
+    /// 毎回少しぶれるので、境目が描画の時刻と重なると、早く来た描画で境目に届かず
+    /// フレームが進まないことがある。間に置けば、ぶれても 1 回の描画で 1 つずつ進む。
     next_tick_ms: Option<f64>,
-    /// WAIT の実時間終了予定時刻 (ms)。
-    wait_until_ms: Option<f64>,
-    /// 最後に [`Self::tick`] が受け取った時刻 (ms)。フレームの外 (Enter で RUN したときの
-    /// 最初の実行) で積まれた WAIT も、この時刻から数える。
-    last_tick_ms: Option<f64>,
+    /// 起動してから進んだ 60Hz のフレーム数 (WAIT の数え方に使う。上限で止めない)。
+    frame_count: u64,
+    /// WAIT が明けるフレーム ([`Self::frame_count`] の値)。
+    wait_until_frame: Option<u64>,
     /// 応答待ちのリクエストの番号と、待ち始めた時刻 (ms)。タイムアウト判定に使う。
     http_started: Option<(u32, f64)>,
     /// 即時実行の `GET` で受け取り、キー入力として流し込む残りのバイト列。
@@ -115,8 +114,8 @@ impl Session {
             input_origin: None,
             suppress_next_ok: false,
             next_tick_ms: None,
-            wait_until_ms: None,
-            last_tick_ms: None,
+            frame_count: 0,
+            wait_until_frame: None,
             http_started: None,
             pending_feed: VecDeque::new(),
         };
@@ -134,9 +133,9 @@ impl Session {
         self.input_origin.is_some()
     }
 
-    /// WAIT の実時間待ち中か。フロントエンドの再描画スケジュールの判断に使う。
+    /// WAIT の待ち中か。フロントエンドの再描画スケジュールの判断に使う。
     pub fn is_waiting(&self) -> bool {
-        self.wait_until_ms.is_some()
+        self.wait_until_frame.is_some()
     }
 
     /// 実機の RESET ボタン (電源 ON/OFF による再起動) 相当。
@@ -146,7 +145,7 @@ impl Session {
         self.is_running = false;
         self.input_origin = None;
         self.suppress_next_ok = false;
-        self.wait_until_ms = None;
+        self.wait_until_frame = None;
         self.http_started = None;
         self.pending_feed.clear();
     }
@@ -160,32 +159,31 @@ impl Session {
     /// 実行中プログラムの継続実行を行う。プログラムがエラーで停止したときは
     /// その理由を返す (画面へのエラーメッセージは出力済み)。
     pub fn tick(&mut self, now_ms: f64) -> Option<BasicError> {
-        self.last_tick_ms = Some(now_ms);
-        let next = self.next_tick_ms.get_or_insert(now_ms);
-        // 60Hz tick を実時間に同期して必要回数進める。大きく遅れたら追いつく
-        // のを諦めて基準をリセット (バックグラウンド放置後のバースト防止)。
-        let mut iters = 0;
-        while *next <= now_ms && iters < MAX_CATCHUP_TICKS {
+        // 60Hz の境目を、前回からいくつ越えたか数える (境目は半フレームずらして置く)。
+        let next = self.next_tick_ms.get_or_insert(now_ms + FRAME_MS / 2.0);
+        let mut elapsed: u64 = 0;
+        if *next <= now_ms {
+            elapsed = ((now_ms - *next) / FRAME_MS) as u64 + 1;
+            *next += FRAME_MS * elapsed as f64;
+        }
+        self.frame_count += elapsed;
+        // 音と TICK() は、長く止まっていたあとに一気に進めない。
+        for _ in 0..elapsed.min(MAX_CATCHUP_TICKS) {
             self.machine.frames = self.machine.frames.wrapping_add(1);
             self.machine.psg_tick();
-            *next += FRAME_MS;
-            iters += 1;
-        }
-        if *next + FRAME_MS * f64::from(MAX_CATCHUP_TICKS) < now_ms {
-            *next = now_ms;
         }
 
-        if let Some(deadline) = self.wait_until_ms {
-            if now_ms + WAIT_EPSILON_MS >= deadline {
-                self.wait_until_ms = None;
-            }
+        if self
+            .wait_until_frame
+            .is_some_and(|until| self.frame_count >= until)
+        {
+            self.wait_until_frame = None;
         }
-        // 即時実行 (Enter) の WAIT は時刻が分からないので、このフレームから数える。
-        self.arm_wait(now_ms);
+        self.arm_wait();
         // 待機中 (WAIT・LIST の一時停止) の ESC は待たずに効かせる。実機の `IJB_wait` も
         // ESC で待機を打ち切る。止めるのは次の step (Break) が行う。
         if self.machine.is_esc_pressed {
-            self.wait_until_ms = None;
+            self.wait_until_frame = None;
         }
 
         self.machine.is_program_running = self.is_running;
@@ -193,13 +191,13 @@ impl Session {
         let mut err = self.poll_network(now_ms);
         if err.is_none()
             && self.is_running
-            && self.wait_until_ms.is_none()
+            && self.wait_until_frame.is_none()
             && !self.machine.is_awaiting_network()
         {
             err = self.step_chunk();
             // このフレームで実行した WAIT は、実行したこのフレームから数える
             // (実機の `IJB_wait` は呼んだ時点から n×1/60 秒待つ)。
-            self.arm_wait(now_ms);
+            self.arm_wait();
         }
         // REPL へ戻ったら、GET で受け取った応答をキー入力として流し込む。
         let feed_err = self.feed_pending_input();
@@ -211,12 +209,11 @@ impl Session {
         err
     }
 
-    /// BASIC 側で積まれた WAIT を、`now_ms` から数えた実時間の期限へ変換する。
-    fn arm_wait(&mut self, now_ms: f64) {
+    /// BASIC 側で積まれた WAIT を、今のフレームから数えた明けのフレームへ変換する。
+    fn arm_wait(&mut self) {
         if self.machine.wait_frames > 0 {
-            let extra = FRAME_MS * f64::from(self.machine.wait_frames);
-            let base = self.wait_until_ms.unwrap_or(now_ms);
-            self.wait_until_ms = Some(base + extra);
+            let base = self.wait_until_frame.unwrap_or(self.frame_count);
+            self.wait_until_frame = Some(base + u64::from(self.machine.wait_frames));
             self.machine.wait_frames = 0;
         }
     }
@@ -401,13 +398,11 @@ impl Session {
         }
         self.is_running = true;
         self.machine.is_program_running = true;
-        if self.wait_until_ms.is_none() {
+        if self.wait_until_frame.is_none() {
             let err = self.step_chunk();
-            // フレームの外で実行した WAIT は、最後のフレームの時刻から数える
-            // (まだフレームが来ていなければ、次の tick がそのフレームの時刻で数える)。
-            if let Some(t_ms) = self.last_tick_ms {
-                self.arm_wait(t_ms);
-            }
+            // フレームの外 (Enter で RUN したときの最初の実行) で積まれた WAIT も、
+            // 今のフレームから数える。
+            self.arm_wait();
             return err;
         }
         None
