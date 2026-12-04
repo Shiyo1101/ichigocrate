@@ -9,7 +9,7 @@
 //! モジュール構成:
 //! - [`runner`]: core を駆動する `IchigoCrateRunner` 本体 (JS 公開面)。
 //! - [`keymap`]: `KeyboardEvent.code` から HID / BTN コードへの変換。
-//! - [`output`]: onPrint 用の VRAM 差分ヘルパ。
+//! - [`output`]: 画面の文字列化と、onPrint へ流す文字列への変換。
 //! - [`storage`]: SAVE/LOAD/FILES の localStorage 実装。
 //! - [`http`]: ichigocrate 拡張 `GET` / `POST` の fetch 実装。
 

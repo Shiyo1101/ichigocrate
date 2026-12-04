@@ -8,7 +8,7 @@ web/
 │   ├── lib.rs        # クレート docs + モジュール宣言 + 再エクスポート
 │   ├── runner.rs     # IchigoCrateRunner: core を直接駆動し canvas へ blit
 │   ├── keymap.rs     # KeyboardEvent.code → HID/BTN コード変換
-│   ├── output.rs     # onPrint 用の VRAM 差分ヘルパ
+│   ├── output.rs     # 画面の文字列化と、onPrint へ流す文字列への変換
 │   ├── http.rs       # FetchHttpClient: ichigocrate 拡張 GET・POST の fetch 実装
 │   └── storage.rs    # WebStorage: SAVE/LOAD/FILES の localStorage 実装
 ├── build.sh          # wasm ビルド + wasm-bindgen (--target web)
@@ -56,7 +56,7 @@ r.is_led(); // LED 点灯状態 (枠表示などフロント側で反映)
 ## ストレージと出力
 
 - **SAVE/LOAD/FILES**: `persist=true` なら localStorage に保存する (リロード後も残る)。`false` ならページを閉じると消える。`storagePrefix` で複数インスタンスのスロットを分ける
-- **onPrint**: 画面の変化から出力を近似的に流すので、取りこぼすことがある。確実な画面の内容は `getScreenText()` で取る
+- **onPrint**: PRINT・エラー表示・OK・LIST などの出力と、Enter で確定した行 (REPL で打った行・INPUT の答え) を、書いた順にフレームごとに流す。登録した時点より前の出力は流さない。カナやグラフィックの文字は `?` になる。画面そのものの状態は `getScreenText()` で取る
 
 ## GET / POST (HTTPS 通信)
 
