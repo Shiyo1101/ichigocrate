@@ -511,3 +511,26 @@ fn wait_loop_keeps_60_per_second_with_jittered_frames() {
         );
     }
 }
+
+/// 出力の記録には、Enter で確定した行 (REPL で打った行・INPUT の答え) も入る。
+/// 1 文字ずつではなく、BS などで直したあとの確定した内容が入る。
+#[test]
+fn output_capture_includes_entered_lines() {
+    let mut s = new_session();
+    s.machine.set_output_capture(true);
+    type_str(&mut s, "?5X");
+    let _ = s.feed_char(0x08); // BS で X を消す
+    assert_eq!(s.on_enter(), None);
+    assert_eq!(s.machine.take_output(), b"?5\n5\nOK\n");
+
+    let _ = s.exec_line(b"10 INPUT A");
+    type_str(&mut s, "RUN");
+    assert_eq!(s.on_enter(), None);
+    assert!(s.is_awaiting_input());
+    type_str(&mut s, "7");
+    assert_eq!(s.on_enter(), None);
+    assert_eq!(common::var(&s.machine, b'A'), 7);
+    // 答えたあとの続き (ここではプログラムの終わりと OK) は次のフレームで動く
+    assert_eq!(s.tick(FRAME_MS), None);
+    assert_eq!(s.machine.take_output(), b"RUN\n?7\nOK\n");
+}

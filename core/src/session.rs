@@ -345,6 +345,9 @@ impl Session {
         if line.is_empty() {
             return None;
         }
+        // 確定した行は、Enter の改行と合わせて出力の記録へ入れる。
+        self.machine.record_output(&line);
+        self.machine.record_output(b"\n");
         self.run_line(&line)
     }
 
@@ -608,6 +611,8 @@ impl Session {
         let start = OFFSET_RAM_VRAM + ox.max(0) as usize + oy.max(0) as usize * w;
         let line = self.read_vram_text(start);
 
+        // 答えの改行は input_complete が画面へ書く (記録にも入る) ので、ここでは文字だけ足す。
+        self.machine.record_output(&line);
         self.machine.input_complete(&line);
         // pc は INPUT 文の直後を指すので、実行を再開する。
         self.is_running = true;

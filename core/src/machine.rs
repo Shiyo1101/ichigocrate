@@ -139,6 +139,9 @@ pub struct Machine {
     /// 即時実行の `OK` が行を止めたので、この行の完了の "OK" を 1 回だけ出さない
     /// (本家 command_ok の `_g.err = -1`: 表示しないエラー)。
     pub(crate) is_ok_prompt_skipped: bool,
+    /// 画面へ書いた文字の記録 ([`Machine::put_chr`] に渡ったバイト)。`None` なら記録しない。
+    /// web の onPrint が、画面の差分から推測せずに出力を受け取るために使う。
+    output_log: Option<Vec<u8>>,
 
     /// `INPUT` 文の入力待ち状態。`Some(target)` のとき、ホストが 1 行入力を
     /// 受け取って [`Machine::input_complete`] を呼ぶまで実行を中断する。
@@ -272,6 +275,7 @@ impl Machine {
             is_program_running: false,
             is_quiet_mode: false,
             is_ok_prompt_skipped: false,
+            output_log: None,
             input_pending: None,
 
             psg_octave: 3,
@@ -479,10 +483,12 @@ impl Machine {
         let storage = self.storage.take();
         let http_client = self.http_client.take();
         let http_next_id = self.http_next_id;
+        let is_capturing = self.output_log.is_some();
         *self = Self::new();
         self.storage = storage;
         self.http_client = http_client;
         self.http_next_id = http_next_id;
+        self.set_output_capture(is_capturing);
 
         // `OK\n` は呼び出し元の文脈で出し方が異なる (BASIC の RESET 実行時は
         // 既存の "Execute → OK" 表示に任せ、ホスト起動時/外部リセット API では
@@ -545,7 +551,34 @@ impl Machine {
     // ---- 文字出力 ----
 
     pub fn put_chr(&mut self, c: u8) {
+        if let Some(log) = &mut self.output_log {
+            log.push(c);
+        }
         self.screen_putc(c);
+    }
+
+    /// 出力の記録を有効 / 無効にする。有効にした時点の記録は空から始まる。
+    ///
+    /// 記録するのは PRINT・エラー表示・OK・LIST など画面へ書いた文字 ([`Machine::put_chr`]
+    /// を通るもの) と、Enter で確定した行 (REPL で打った行・INPUT の答え)。打っている
+    /// 途中の 1 文字ずつの表示は含まない。
+    pub fn set_output_capture(&mut self, on: bool) {
+        self.output_log = on.then(Vec::new);
+    }
+
+    /// 画面へ直接書いたもの (Enter で確定した行など) を出力の記録へ足す。
+    pub(crate) fn record_output(&mut self, bytes: &[u8]) {
+        if let Some(log) = &mut self.output_log {
+            log.extend_from_slice(bytes);
+        }
+    }
+
+    /// 記録した出力を、書いた順に取り出す (取り出したぶんは消える)。無効なら空。
+    pub fn take_output(&mut self) -> Vec<u8> {
+        self.output_log
+            .as_mut()
+            .map(std::mem::take)
+            .unwrap_or_default()
     }
 
     pub fn put_str(&mut self, s: &str) {

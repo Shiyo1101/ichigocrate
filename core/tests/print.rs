@@ -79,3 +79,31 @@ fn print_chr_of_unassigned_control_code_shows_glyph() {
         assert_eq!(m.screen_get(0, 0), c, "CHR$({c})");
     }
 }
+
+/// 出力の記録: 有効にすると、PRINT・エラー・OK などで画面へ書いた文字を、書いた順に
+/// 取り出せる (CLS や LOCATE でカーソルが戻っても抜けない)。無効なら何も残らない。
+#[test]
+fn output_capture_records_printed_bytes_in_order() {
+    let mut m = Machine::new();
+    let _ = exec_line(&mut m, "?\"OFF\"");
+    m.set_output_capture(true);
+    assert_eq!(m.take_output(), b"", "有効にする前の出力は残らない");
+    let _ = exec_line(&mut m, "?1:CLS:?\"HELLO\"");
+    let _ = exec_line(&mut m, "LC 5,5:?\"AT\"");
+    assert_eq!(m.take_output(), b"1\nHELLO\nAT\n");
+    assert_eq!(m.take_output(), b"", "取り出したら空になる");
+    m.set_output_capture(false);
+    let _ = exec_line(&mut m, "?2");
+    assert_eq!(m.take_output(), b"");
+}
+
+/// RESET (電源の入れ直し) のあとも、出力の記録は有効なまま。
+#[test]
+fn output_capture_survives_power_on_reset() {
+    let mut m = Machine::new();
+    m.set_output_capture(true);
+    m.power_on_reset();
+    let _ = m.take_output(); // 起動の表示
+    let _ = exec_line(&mut m, "?3");
+    assert_eq!(m.take_output(), b"3\n");
+}
