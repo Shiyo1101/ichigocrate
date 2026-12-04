@@ -233,6 +233,15 @@ impl IchigoCrateRunner {
         self.session.machine.key_set_down(code, false);
     }
 
+    /// 押しているキーをすべて離したことにする (BTN() がすべて 0 になる)。
+    ///
+    /// キーを押したままフォーカスが外れると、keyup が届かず BTN() が押しっぱなしに
+    /// なる。canvas やウィンドウのフォーカスが外れたとき、タブが裏に回ったときに呼ぶ。
+    #[wasm_bindgen(js_name = "releaseKeys")]
+    pub fn release_keys(&mut self) {
+        self.session.machine.key_clear_down();
+    }
+
     /// 実行中プログラムを中断する (ESC 相当)。暴走停止に使う。
     #[wasm_bindgen(js_name = "break")]
     pub fn break_(&mut self) {

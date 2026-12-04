@@ -41,6 +41,7 @@ r.run(); // RUN。無限ループはフレーム実行へ委譲
 r.type("LIST\n"); // キーボード入力と同等 (実行中は INKEY/INPUT へ)
 r.keyDown(28);
 r.keyUp(28); // BTN()/INKEY() 用 物理キー (28=←)
+r.releaseKeys(); // 押しているキーをすべて離す (フォーカスが外れたときに呼ぶ)
 r.break(); // ESC 注入で中断
 r.reset(); // 電源 ON/OFF 相当の再起動
 r.getScreenText(); // 画面スナップショット
@@ -52,6 +53,8 @@ r.is_led(); // LED 点灯状態 (枠表示などフロント側で反映)
 ```
 
 `exec` / `run` / `loadProgram` は停止中のみ受け付ける。実行中に使えるのは `type` / `keyDown` / `break` など。
+
+キーを押したままフォーカスが外れると keyup が届かず、`BTN()` が押しっぱなしになる。canvas やウィンドウの `blur`、`visibilitychange` (タブが裏に回ったとき) で `releaseKeys()` を呼ぶ (`demo/main.js` を参照)。
 
 ## ストレージと出力
 

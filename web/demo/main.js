@@ -45,3 +45,11 @@ canvas.addEventListener("keydown", (e) => {
 canvas.addEventListener("keyup", (e) => {
   runner.on_key(e.code, e.shiftKey, e.altKey, false, e.getModifierState("CapsLock"));
 });
+
+// キーを押したままフォーカスが外れると keyup が届かず、BTN() が押しっぱなしになる。
+// canvas・ウィンドウのフォーカスが外れたときと、タブが裏に回ったときに離す。
+canvas.addEventListener("blur", () => runner.releaseKeys());
+window.addEventListener("blur", () => runner.releaseKeys());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) runner.releaseKeys();
+});
