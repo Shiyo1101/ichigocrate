@@ -15,7 +15,7 @@ use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, ImageData};
 
 use crate::http::FetchHttpClient;
 use crate::keymap::{code_to_btn_code, code_to_hid};
-use crate::output::{screen_text, OutputTracker};
+use crate::output::{output_text, screen_text};
 use crate::storage::WebStorage;
 
 /// ichigocrate を 1 台抱えるランナー。JS から `new IchigoCrateRunner(canvas)` で生成。
@@ -30,12 +30,10 @@ pub struct IchigoCrateRunner {
     rgba: Vec<u8>,
     /// 起動時刻 (ms)。カーソル点滅位相の基準。`None` は初回 tick 未到達。
     start_ms: Option<f64>,
-    /// onPrint コールバック (画面出力ストリーミング)。未登録なら差分監視も行わない。
+    /// onPrint コールバック (画面出力ストリーミング)。未登録なら出力の記録も止める。
     on_print: Option<js_sys::Function>,
     /// onError コールバック (実行時エラー通知)。即時文・RUN 中の停止理由を構造化して流す。
     on_error: Option<js_sys::Function>,
-    /// onPrint へ流す新規出力の差分抽出器。
-    output: OutputTracker,
 }
 
 #[wasm_bindgen]
@@ -68,8 +66,6 @@ impl IchigoCrateRunner {
         )));
         machine.set_http_client(Box::<FetchHttpClient>::default());
         let session = Session::new(machine);
-        let mut output = OutputTracker::default();
-        output.mark_emitted(&session.machine);
 
         Ok(Self {
             session,
@@ -79,7 +75,6 @@ impl IchigoCrateRunner {
             start_ms: None,
             on_print: None,
             on_error: None,
-            output,
         })
     }
 
@@ -221,7 +216,8 @@ impl IchigoCrateRunner {
     #[wasm_bindgen(js_name = "reset")]
     pub fn reset(&mut self) {
         self.session.reset();
-        self.output.mark_emitted(&self.session.machine);
+        // 起動の表示と OK は onPrint へ流さない (起動直後と同じ)
+        let _ = self.session.machine.take_output();
     }
 
     /// INKEY()/BTN() 用の物理キー押下。`code` は IchigoCrate のキーコード
@@ -235,6 +231,15 @@ impl IchigoCrateRunner {
     #[wasm_bindgen(js_name = "keyUp")]
     pub fn key_up(&mut self, code: u8) {
         self.session.machine.key_set_down(code, false);
+    }
+
+    /// 押しているキーをすべて離したことにする (BTN() がすべて 0 になる)。
+    ///
+    /// キーを押したままフォーカスが外れると、keyup が届かず BTN() が押しっぱなしに
+    /// なる。canvas やウィンドウのフォーカスが外れたとき、タブが裏に回ったときに呼ぶ。
+    #[wasm_bindgen(js_name = "releaseKeys")]
+    pub fn release_keys(&mut self) {
+        self.session.machine.key_clear_down();
     }
 
     /// 実行中プログラムを中断する (ESC 相当)。暴走停止に使う。
@@ -269,14 +274,16 @@ impl IchigoCrateRunner {
     }
 
     /// 画面出力ストリーミングのコールバックを登録する。`cb(chunk: string)` が
-    /// フレームごとに新規出力分を受け取る (PRINT 出力・OK・キー入力エコーを含む
-    /// 画面出力ストリーム)。`null`/未指定で解除。
+    /// フレームごとに新規出力分を受け取る。流れるのは PRINT・エラー表示・OK・LIST などの
+    /// 出力と、Enter で確定した行 (REPL で打った行・INPUT の答え)。`null`/未指定で解除。
     ///
-    /// 実装は core を改変せず VRAM 差分で近似するため、1 フレーム内に画面外へ
-    /// スクロールし切った行や、LOCATE 等でカーソルを戻して上書きした出力は
-    /// 取りこぼすことがある。確実な全画面状態は [`get_screen_text`] を併用する。
+    /// core が記録した出力をそのまま流すので、CLS や LOCATE でカーソルが戻っても
+    /// 取りこぼさない。カナやグラフィックの文字は `?` になる。画面そのものの状態は
+    /// [`get_screen_text`] で取る。
     #[wasm_bindgen(js_name = "onPrint")]
     pub fn on_print(&mut self, cb: Option<js_sys::Function>) {
+        // 登録した時点から記録を始める (それより前の出力は流さない)
+        self.session.machine.set_output_capture(cb.is_some());
         self.on_print = cb;
     }
 
@@ -307,12 +314,12 @@ impl IchigoCrateRunner {
         }
     }
 
-    /// 新規の画面出力を onPrint コールバックへ流す。未登録なら差分抽出自体を省く。
+    /// 記録した新しい出力を onPrint コールバックへ流す。
     fn emit_output(&mut self) {
         let Some(cb) = &self.on_print else {
             return;
         };
-        let chunk = self.output.take_new_output(&self.session.machine);
+        let chunk = output_text(&self.session.machine.take_output());
         if !chunk.is_empty() {
             let _ = cb.call1(&JsValue::NULL, &JsValue::from_str(&chunk));
         }

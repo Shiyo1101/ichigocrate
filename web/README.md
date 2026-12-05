@@ -8,7 +8,7 @@ web/
 │   ├── lib.rs        # クレート docs + モジュール宣言 + 再エクスポート
 │   ├── runner.rs     # IchigoCrateRunner: core を直接駆動し canvas へ blit
 │   ├── keymap.rs     # KeyboardEvent.code → HID/BTN コード変換
-│   ├── output.rs     # onPrint 用の VRAM 差分ヘルパ
+│   ├── output.rs     # 画面の文字列化と、onPrint へ流す文字列への変換
 │   ├── http.rs       # FetchHttpClient: ichigocrate 拡張 GET・POST の fetch 実装
 │   └── storage.rs    # WebStorage: SAVE/LOAD/FILES の localStorage 実装
 ├── build.sh          # wasm ビルド + wasm-bindgen (--target web)
@@ -41,6 +41,7 @@ r.run(); // RUN。無限ループはフレーム実行へ委譲
 r.type("LIST\n"); // キーボード入力と同等 (実行中は INKEY/INPUT へ)
 r.keyDown(28);
 r.keyUp(28); // BTN()/INKEY() 用 物理キー (28=←)
+r.releaseKeys(); // 押しているキーをすべて離す (フォーカスが外れたときに呼ぶ)
 r.break(); // ESC 注入で中断
 r.reset(); // 電源 ON/OFF 相当の再起動
 r.getScreenText(); // 画面スナップショット
@@ -53,10 +54,12 @@ r.is_led(); // LED 点灯状態 (枠表示などフロント側で反映)
 
 `exec` / `run` / `loadProgram` は停止中のみ受け付ける。実行中に使えるのは `type` / `keyDown` / `break` など。
 
+キーを押したままフォーカスが外れると keyup が届かず、`BTN()` が押しっぱなしになる。canvas やウィンドウの `blur`、`visibilitychange` (タブが裏に回ったとき) で `releaseKeys()` を呼ぶ (`demo/main.js` を参照)。
+
 ## ストレージと出力
 
 - **SAVE/LOAD/FILES**: `persist=true` なら localStorage に保存する (リロード後も残る)。`false` ならページを閉じると消える。`storagePrefix` で複数インスタンスのスロットを分ける
-- **onPrint**: 画面の変化から出力を近似的に流すので、取りこぼすことがある。確実な画面の内容は `getScreenText()` で取る
+- **onPrint**: PRINT・エラー表示・OK・LIST などの出力と、Enter で確定した行 (REPL で打った行・INPUT の答え) を、書いた順にフレームごとに流す。登録した時点より前の出力は流さない。カナやグラフィックの文字は `?` になる。画面そのものの状態は `getScreenText()` で取る
 
 ## GET / POST (HTTPS 通信)
 
