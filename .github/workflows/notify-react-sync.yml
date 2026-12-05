@@ -3,6 +3,9 @@ name: Notify ichigocrate-react
 # web/ (または core/) の更新を Shiyo1101/ichigocrate-react に repository_dispatch で
 # 即時通知する。実際の wasm ビルド・同期・PR 作成は ichigocrate-react 側の
 # .github/workflows/sync-wasm.yml が行う。
+#
+# 通知には GitHub App (ichigocrate-react にインストール済み) のトークンを使う。
+# リポジトリに変数 BOT_APP_CLIENT_ID とシークレット BOT_APP_PRIVATE_KEY が必要。
 
 on:
   push:
@@ -16,9 +19,20 @@ jobs:
   dispatch:
     runs-on: ubuntu-latest
     steps:
+      # repository_dispatch には、送り先リポジトリの contents の書き込み権限が要る。
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.BOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ichigocrate-react
+          permission-contents: write
+
       - name: Trigger sync-wasm in ichigocrate-react
         env:
-          GH_TOKEN: ${{ secrets.REACT_REPO_DISPATCH_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           SHA: ${{ github.sha }}
         run: |
           curl -sSf -X POST \
