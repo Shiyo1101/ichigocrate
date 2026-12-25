@@ -35,6 +35,10 @@ const MAX_STEPS_PER_FRAME: usize = 2000;
 /// 放置からの復帰時に、音と TICK() が一気に進むのを防ぐ (WAIT の数え方には使わない)。
 const MAX_CATCHUP_TICKS: u64 = 8;
 
+/// ボタンを押したまま起動したとき、自動実行 (`LRUN`) を始めるまでのフレーム数 (2 秒)。
+/// この間に ESC を押すと取り消せる。
+const AUTO_RUN_WAIT_FRAMES: u64 = 120;
+
 /// IchigoJam 標準準拠の F1-F9 コマンド割当。bool は「Enter まで自動実行するか」。
 /// false のものはカーソルを残し、ユーザがスロット番号などを続けて入力できる。
 const FKEY_BINDINGS: [(&str, bool); 9] = [
@@ -99,6 +103,9 @@ pub struct Session {
     frame_count: u64,
     /// WAIT が明けるフレーム ([`Self::frame_count`] の値)。
     wait_until_frame: Option<u64>,
+    /// 起動時の自動実行を始めるフレーム ([`Self::frame_count`] の値)。待っているあいだは
+    /// 実行中として扱い、キー入力を行編集へ流さない。
+    auto_run_at_frame: Option<u64>,
     /// 応答待ちのリクエストの番号と、待ち始めた時刻 (ms)。タイムアウト判定に使う。
     http_started: Option<(u32, f64)>,
     /// 即時実行の `GET` で受け取り、キー入力として流し込む残りのバイト列。
@@ -116,6 +123,7 @@ impl Session {
             next_tick_ms: None,
             frame_count: 0,
             wait_until_frame: None,
+            auto_run_at_frame: None,
             http_started: None,
             pending_feed: VecDeque::new(),
         };
@@ -141,11 +149,14 @@ impl Session {
     /// 実機の RESET ボタン (電源 ON/OFF による再起動) 相当。
     pub fn reset(&mut self) {
         self.machine.power_on_reset();
-        self.machine.put_str("OK\n");
+        if !self.machine.is_auto_run_pending {
+            self.machine.put_str("OK\n");
+        }
         self.is_running = false;
         self.input_origin = None;
         self.suppress_next_ok = false;
         self.wait_until_frame = None;
+        self.auto_run_at_frame = None;
         self.http_started = None;
         self.pending_feed.clear();
     }
@@ -186,11 +197,13 @@ impl Session {
             self.wait_until_frame = None;
         }
 
+        self.arm_auto_run();
         self.machine.is_program_running = self.is_running;
 
-        let mut err = self.poll_network(now_ms);
+        let mut err = self.poll_network(now_ms).or(self.poll_auto_run());
         if err.is_none()
             && self.is_running
+            && self.auto_run_at_frame.is_none()
             && self.wait_until_frame.is_none()
             && !self.machine.is_awaiting_network()
         {
@@ -216,6 +229,32 @@ impl Session {
             self.wait_until_frame = Some(base + u64::from(self.machine.wait_frames));
             self.machine.wait_frames = 0;
         }
+    }
+
+    /// ボタンを押したまま起動していたら、自動実行を待ち始める。BASIC の `RESET` でも
+    /// 起動し直すので、[`Self::reset`] ではなく tick で受け取る。
+    fn arm_auto_run(&mut self) {
+        if std::mem::take(&mut self.machine.is_auto_run_pending) {
+            self.is_running = true;
+            self.auto_run_at_frame = Some(self.frame_count + AUTO_RUN_WAIT_FRAMES);
+        }
+    }
+
+    /// 待ち時間が過ぎたら、スロット 0 のプログラムを実行する (本家 `IchigoJam_P/src/main.c`
+    /// の起動の処理)。その間に ESC を押していれば、実行せずに Break と表示する。
+    fn poll_auto_run(&mut self) -> Option<BasicError> {
+        if self.frame_count < self.auto_run_at_frame? {
+            return None;
+        }
+        self.auto_run_at_frame = None;
+        self.is_running = false;
+        self.machine.is_program_running = false;
+        if std::mem::take(&mut self.machine.is_esc_pressed) {
+            self.machine.psg_beep(10, 3);
+            self.machine.put_str("Break\n");
+            return Some(BasicError::Break);
+        }
+        self.run_line(b"LRUN")
     }
 
     /// Enter キー 1 押下ぶんの処理。実行中は inkey_queue (INKEY/INPUT) へ、INPUT
@@ -383,7 +422,9 @@ impl Session {
         let suppressed = std::mem::take(&mut self.suppress_next_ok);
         let skipped = std::mem::take(&mut self.machine.is_ok_prompt_skipped);
         // `OK 2` (応答を出さない) のあいだも出さない (本家 main.c の `!noresmode`)
-        if !suppressed && !skipped && !self.machine.is_quiet_mode {
+        // ボタンを押したままの `RESET` では、起動の表示と同じく出さない
+        let is_silent = self.machine.is_quiet_mode || self.machine.is_auto_run_pending;
+        if !suppressed && !skipped && !is_silent {
             self.machine.put_str("OK\n");
         }
     }

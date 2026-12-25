@@ -78,6 +78,12 @@ pub struct Machine {
     pub(crate) host_caps_lock: Option<bool>,
     /// ESC による中断要求が立っているか。実行ループの停止判定に使う。
     pub is_esc_pressed: bool,
+    /// 本体のボタンを押しているか (`BTN(0)`)。画面にボタンを持つホストが書く。
+    /// 押したまま起動すると、スロット 0 のプログラムを自動で実行する。
+    pub is_button_pressed: bool,
+    /// ボタンを押したまま起動したので、自動実行を待っているか。[`crate::session::Session`]
+    /// が受け取って下ろす。
+    pub(crate) is_auto_run_pending: bool,
 
     // ===== タイマ (ホストが 60Hz で更新) =====
     pub frames: u16,
@@ -269,6 +275,8 @@ impl Machine {
             romaji_pending_0: 0,
             romaji_pending_1: 0,
             is_esc_pressed: false,
+            is_button_pressed: false,
+            is_auto_run_pending: false,
             inkey_queue: VecDeque::with_capacity(128),
             keyboard_id: 1,
             keys_down: [false; 256],
@@ -484,11 +492,19 @@ impl Machine {
         let http_client = self.http_client.take();
         let http_next_id = self.http_next_id;
         let is_capturing = self.output_log.is_some();
+        // 指で押しているボタンは、電源を入れ直しても押されたまま。
+        let is_button_pressed = self.is_button_pressed;
         *self = Self::new();
         self.storage = storage;
         self.http_client = http_client;
         self.http_next_id = http_next_id;
         self.set_output_capture(is_capturing);
+        self.is_button_pressed = is_button_pressed;
+        self.is_auto_run_pending = is_button_pressed;
+        if self.is_auto_run_pending {
+            // 本家と同じく、自動実行のときは起動の表示を出さない。
+            return;
+        }
 
         // `OK\n` は呼び出し元の文脈で出し方が異なる (BASIC の RESET 実行時は
         // 既存の "Execute → OK" 表示に任せ、ホスト起動時/外部リセット API では
@@ -689,14 +705,15 @@ impl Machine {
     }
 
     /// BTN(n): キーボードを実機ボタンの代用にする。
-    /// - `n == 0`: 実機の本体ボタン。デスクトップには無いので常に 0。
+    /// - `n == 0`: 実機の本体ボタン ([`Machine::is_button_pressed`])。ボタンを持たない
+    ///   ホストでは常に 0。
     /// - `n < 0`: 押下中キーのビットマスク
     ///   (bit0:← bit1:→ bit2:↑ bit3:↓ bit4:スペース bit5:X)。
     /// - `n > 0`: ASCII コード `n` のキーが押下中なら 1、そうでなければ 0。
     pub(crate) fn btn(&self, n: i16) -> i16 {
         use crate::keycodes as kc;
         if n == 0 {
-            0
+            i16::from(self.is_button_pressed)
         } else if n < 0 {
             let bit = |code: u8, shift: u8| -> i16 { i16::from(self.is_key_down(code)) << shift };
             bit(kc::CURSOR_LEFT, 0)
