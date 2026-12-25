@@ -162,7 +162,7 @@ impl IchigoCrateRunner {
     /// LED が点灯中か (`LED 1` で true)。実機 LED の代わりにフロント側が画面枠を
     /// 赤くするなどの表示に使う (枠描画はフロントの責務)。
     pub fn is_led(&self) -> bool {
-        self.session.machine.is_led_on
+        self.session.machine.is_led_on()
     }
 }
 

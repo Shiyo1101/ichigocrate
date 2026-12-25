@@ -266,7 +266,12 @@ impl Game {
     }
 
     pub fn led(&self) -> bool {
-        self.session.machine.is_led_on
+        self.session.machine.is_led_on()
+    }
+
+    /// 端子が出している 0 / 1 (`port` は `OUT` の番号)。入力なら `None`。
+    pub fn output(&self, port: usize) -> Option<bool> {
+        self.session.machine.pins.output(port)
     }
 
     pub fn session(&mut self) -> &mut Session {

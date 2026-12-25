@@ -11,11 +11,12 @@ use ichigocrate_core::tokens::{keywords_in_line, N_TOKEN, N_TOKEN_OFFSET, TOKENS
 use crate::editor_flow;
 
 /// 網羅の対象にするプログラム。
-const PROGRAMS: [&str; 7] = [
+const PROGRAMS: [&str; 8] = [
     include_str!("programs/star_catch.bas"),
     include_str!("programs/tug.bas"),
     include_str!("programs/memory.bas"),
     include_str!("programs/maze.bas"),
+    include_str!("programs/lamps.bas"),
     include_str!("programs/selftest1.bas"),
     include_str!("programs/selftest2.bas"),
     // ネット対戦 (GET / POST / NET) は core/tests/samples.rs が動かしている

@@ -199,6 +199,10 @@ impl Machine {
                 let n = self.eval_optional_arg()?;
                 Ok(self.btn(n))
             }
+            TOKEN_IN => {
+                let n = self.eval_optional_arg()?;
+                Ok(self.pins.read(n, self.is_button_pressed))
+            }
             TOKEN_POS => {
                 let n = self.eval_optional_arg()?;
                 Ok(match n {

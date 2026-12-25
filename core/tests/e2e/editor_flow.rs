@@ -18,9 +18,7 @@ const SYSTEM: [&str; 9] = [
 ];
 const LINE_DELETE: &str = "?\"ABC\";CHR$(24)";
 /// core/README の「未実装」にある命令。どれも Syntax error になる。
-const UNIMPLEMENTED: [&str; 17] = [
-    "OUT 1,1",
-    "CLO",
+const UNIMPLEMENTED: [&str; 14] = [
     "PWM 2,100",
     "DAC 1",
     "UART 1",
@@ -28,7 +26,6 @@ const UNIMPLEMENTED: [&str; 17] = [
     "SLEEP",
     "IOT.OUT 1",
     "WS.LED 1",
-    "?IN(1)",
     "?ANA(2)",
     "?USR(#700)",
     "?I2CR(#50,#800,1,#800,1)",

@@ -14,6 +14,7 @@ use crate::net::{
     parse_https_url, HttpMethod, HttpRequest, PendingHttp, ResponseSink, MAX_REQUEST_BYTES,
     NET_FAILED, NET_PENDING,
 };
+use crate::pins::LED_PORT;
 use crate::ram::*;
 use crate::tokens::*;
 
@@ -556,7 +557,26 @@ impl Machine {
 
     pub(super) fn command_led(&mut self) -> BResult<()> {
         let n = self.eval_expression()?;
-        self.is_led_on = n != 0;
+        // 本家も、LED は OUT 7 と同じ。
+        self.pins.out(LED_PORT, i16::from(n != 0));
+        self.expect_statement_end()
+    }
+
+    /// `OUT 値` は全部の端子へ、`OUT 番号,値` は 1 つの端子へ出す。
+    pub(super) fn command_out(&mut self) -> BResult<()> {
+        let n = self.eval_expression()?;
+        if self.token_get().code == TOKEN_COMMA {
+            let value = self.eval_expression()?;
+            self.pins.out(n, value);
+        } else {
+            self.token_back();
+            self.pins.out(0, n);
+        }
+        self.expect_statement_end()
+    }
+
+    pub(super) fn command_clo(&mut self) -> BResult<()> {
+        self.pins.clear();
         self.expect_statement_end()
     }
 

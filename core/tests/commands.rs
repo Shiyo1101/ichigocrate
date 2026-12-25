@@ -141,14 +141,14 @@ fn clp_resets_pcg_to_font_tail() {
 #[test]
 fn led_command_toggles_led_state() {
     let mut m = Machine::new();
-    assert!(!m.is_led_on);
+    assert!(!m.is_led_on());
     let _ = exec_line(&mut m, "LED 1");
-    assert!(m.is_led_on);
+    assert!(m.is_led_on());
     let _ = exec_line(&mut m, "LED 0");
-    assert!(!m.is_led_on);
+    assert!(!m.is_led_on());
     // 0 以外は ON
     let _ = exec_line(&mut m, "LED 42");
-    assert!(m.is_led_on);
+    assert!(m.is_led_on());
 }
 
 /// SRND: 同じシードなら RND 列が一致し、異なるシードなら変わる

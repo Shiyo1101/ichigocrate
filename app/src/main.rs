@@ -248,7 +248,7 @@ impl App for IchigoApp {
             .sync(ctx, &self.session.machine, cursor_blink_phase(elapsed_ms));
 
         // 実機 LED の代替: LED 1 で赤い枠、LED 0 で透明
-        let border_color = if self.session.machine.is_led_on {
+        let border_color = if self.session.machine.is_led_on() {
             Color32::from_rgb(230, 40, 40)
         } else {
             Color32::TRANSPARENT
