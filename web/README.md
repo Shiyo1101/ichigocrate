@@ -43,6 +43,8 @@ r.keyDown(28);
 r.keyUp(28); // BTN()/INKEY() 用 物理キー (28=←)
 r.releaseKeys(); // 押しているキーをすべて離す (フォーカスが外れたときに呼ぶ)
 r.setButton(true); // 本体のボタンを押す (BTN(0) が 1)。false で離す
+r.setInput(1, false); // 端子 IN1 を GND につなぐ (IN(1) が 0)。true で 3.3V、値を省くと外す
+r.output(1); // 端子 OUT1 の出力 (true / false)。入力になっていれば undefined
 r.break(); // ESC 注入で中断
 r.reset(); // 電源 ON/OFF 相当の再起動
 r.getScreenText(); // 画面スナップショット
@@ -57,6 +59,8 @@ r.toneHz(); // 鳴っている音の高さ (Hz、無音なら 0)。tick のた�
 `exec` / `run` / `loadProgram` は停止中のみ受け付ける。実行中に使えるのは `type` / `keyDown` / `break` など。
 
 `setButton(true)` のまま `reset()` すると、実機でボタンを押しながら電源を入れたときと同じく、2 秒後にスロット 0 のプログラムを自動で実行する (その間に ESC を押すと取り消し)。
+
+`setInput` は `IN` の番号、`output` は `OUT` の番号を使う。番号と端子の対応は [core/README の「端子」](../core/README.md#端子) にある。つないだものは `reset()` しても残る。
 
 キーを押したままフォーカスが外れると keyup が届かず、`BTN()` が押しっぱなしになる。canvas やウィンドウの `blur`、`visibilitychange` (タブが裏に回ったとき) で `releaseKeys()` を呼ぶ (`demo/main.js` を参照)。
 
