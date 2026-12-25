@@ -42,6 +42,7 @@ r.type("LIST\n"); // キーボード入力と同等 (実行中は INKEY/INPUT �
 r.keyDown(28);
 r.keyUp(28); // BTN()/INKEY() 用 物理キー (28=←)
 r.releaseKeys(); // 押しているキーをすべて離す (フォーカスが外れたときに呼ぶ)
+r.setButton(true); // 本体のボタンを押す (BTN(0) が 1)。false で離す
 r.break(); // ESC 注入で中断
 r.reset(); // 電源 ON/OFF 相当の再起動
 r.getScreenText(); // 画面スナップショット
@@ -50,9 +51,12 @@ r.peek(0x900); // メモリ読み取り
 r.onPrint((chunk) => (out += chunk)); // 画面出力ストリーミング購読
 r.onError((e) => console.log(e.code, e.message)); // 実行時エラー通知 (ESC の Break は通知しない)
 r.is_led(); // LED 点灯状態 (枠表示などフロント側で反映)
+r.toneHz(); // 鳴っている音の高さ (Hz、無音なら 0)。tick のたびに読んでフロント側で鳴らす
 ```
 
 `exec` / `run` / `loadProgram` は停止中のみ受け付ける。実行中に使えるのは `type` / `keyDown` / `break` など。
+
+`setButton(true)` のまま `reset()` すると、実機でボタンを押しながら電源を入れたときと同じく、2 秒後にスロット 0 のプログラムを自動で実行する (その間に ESC を押すと取り消し)。
 
 キーを押したままフォーカスが外れると keyup が届かず、`BTN()` が押しっぱなしになる。canvas やウィンドウの `blur`、`visibilitychange` (タブが裏に回ったとき) で `releaseKeys()` を呼ぶ (`demo/main.js` を参照)。
 
@@ -100,4 +104,4 @@ Access-Control-Allow-Headers: X-Ichigocrate, Content-Type
 
 ## 未対応
 
-- 音声出力 (BEEP / PLAY は鳴らない)
+- 音声出力 (BEEP / PLAY は鳴らない。`toneHz()` で音の高さは取れるので、鳴らす処理はフロント側で足せる)

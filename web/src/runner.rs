@@ -242,6 +242,20 @@ impl IchigoCrateRunner {
         self.session.machine.key_clear_down();
     }
 
+    /// 本体のボタンを押す / 離す。`BTN(0)` で読める。押したまま `reset()` すると、
+    /// 実機と同じく 2 秒後にスロット 0 のプログラムを自動で実行する (ESC で取り消し)。
+    #[wasm_bindgen(js_name = "setButton")]
+    pub fn set_button(&mut self, is_pressed: bool) {
+        self.session.machine.is_button_pressed = is_pressed;
+    }
+
+    /// 鳴っている音の高さ (Hz)。鳴っていなければ 0。音を出すのはフロントエンドの役目で、
+    /// `tick` のたびにこの値を読んで矩形波を鳴らす。
+    #[wasm_bindgen(js_name = "toneHz")]
+    pub fn tone_hz(&self) -> f32 {
+        self.session.machine.current_tone_hz
+    }
+
     /// 実行中プログラムを中断する (ESC 相当)。暴走停止に使う。
     #[wasm_bindgen(js_name = "break")]
     pub fn break_(&mut self) {
