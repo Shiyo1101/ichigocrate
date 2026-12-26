@@ -34,22 +34,42 @@ core/
 
 ### 実装済み
 
-- コマンド: PRINT (`?`), LET, IF / THEN / ELSE, FOR / NEXT, GOTO, GOSUB / RETURN (`GSB` / `RTN`), END, CONT, REM (`'`), INPUT, LIST, NEW, RUN, RENUM, RESET, HELP, OK, CLV (`CLEAR`), CLS, CLT, CLK, CLP, LOAD, SAVE, LRUN, FILES, LED, POKE, COPY, LOCATE (`LC`), SCROLL, WAIT, DRAW, BEEP, PLAY, TEMPO, SRND, VIDEO, KBD
-- 関数: ABS, RND, PEEK, INKEY, TICK, FREE, VER, LEN, FILE, LINE, POS, SOUND, BTN, SCR, VPEEK, POINT, SIN, COS, ASC, CHR$ / STR$ / DEC$ / HEX$ / BIN$
+- コマンド: PRINT (`?`), LET, IF / THEN / ELSE, FOR / NEXT, GOTO, GOSUB / RETURN (`GSB` / `RTN`), END, CONT, REM (`'`), INPUT, LIST, NEW, RUN, RENUM, RESET, HELP, OK, CLV (`CLEAR`), CLS, CLT, CLK, CLP, LOAD, SAVE, LRUN, FILES, LED, OUT, CLO, POKE, COPY, LOCATE (`LC`), SCROLL, WAIT, DRAW, BEEP, PLAY, TEMPO, SRND, VIDEO, KBD
+- 関数: ABS, RND, PEEK, INKEY, TICK, FREE, VER, LEN, FILE, LINE, POS, SOUND, BTN, IN, SCR, VPEEK, POINT, SIN, COS, ASC, CHR$ / STR$ / DEC$ / HEX$ / BIN$
 
 実機との違い:
 
 - BTN — `BTN(0)` (本体のボタン) は、ホストが `Machine::is_button_pressed` を書いたときだけ 1 になる。押したまま起動すると、実機と同じく 2 秒後に `LRUN` を実行する (ESC で取り消し)。デスクトップ版と、`setButton` を呼ばない Web 版では常に 0
 - LED — 状態を持つだけで、点灯の表現 (画面の枠など) はフロントエンドが行う
+- OUT / IN / CLO — 端子の状態を持つ。つなぐ部品はホストが用意する ([端子](#端子))
 - VIDEO — clkdiv 引数 (実機の省電力用クロック分周) は読み飛ばす
 - KBD — 設定はメモリ内のみ (実機はフラッシュへ保存する)
+
+#### 端子
+
+番号と動きは、本家の `IchigoJam_P/src/io.h` に合わせている。同じ端子でも、`OUT` と `IN` で番号が違う。
+
+| 端子 | `OUT` の番号 | `IN` の番号 | 起動したとき・`CLO` のあと |
+| --- | --- | --- | --- |
+| OUT1〜4 | 1〜4 | 5〜8 | 出力 (0) |
+| OUT5〜6 | 5〜6 | 10〜11 | 出力 (0) |
+| LED | 7 | なし | 出力 (0) |
+| IN1〜4 | 8〜11 | 1〜4 | 入力 (プルアップ) |
+| 本体のボタン | なし | 9 | 入力 (プルアップ)。押すと 0 |
+
+- `OUT 番号,値` は、0 で 0、1 以上で 1 を出す。`-1` でフロートの入力、`-2` でプルアップの入力に切り替える
+- `OUT 値` は、bit 0 を 1 番として全部の端子へ一度に出す。入力の端子は変わらない
+- `IN(番号)` は 0 か 1。`IN()` は、bit 0 を 1 番として全部をまとめた値
+- プログラムを止めても、端子の出力は残る
+- ホストは `Machine::pins` の `set_input` で部品をつなぎ、`output` で出力を読む
+- 何もつないでいないプルアップの入力は 1。フロートの入力は、実機では値が決まらないので 0 とする
 
 ### 未実装
 
 実行すると Syntax error になる。
 
-- コマンド: OUT, CLO, PWM, DAC, UART, BPS, SLEEP, SWITCH, IOT.OUT, WS.LED, STOP (本家にも実装が無い)
-- 関数: IN, ANA, USR, I2CR, I2CW, IOT.IN
+- コマンド: PWM, DAC, UART, BPS, SLEEP, SWITCH, IOT.OUT, WS.LED, STOP (本家にも実装が無い)
+- 関数: ANA, USR, I2CR, I2CW, IOT.IN
 
 ## ichigocrate 独自拡張
 

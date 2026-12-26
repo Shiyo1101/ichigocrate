@@ -14,6 +14,7 @@ use std::collections::VecDeque;
 use crate::errors::BasicError;
 use crate::font::CHAR_PATTERN_JP;
 use crate::net::{HttpClient, PendingHttp};
+use crate::pins::Pins;
 use crate::ram::*;
 
 pub const PC_NULL: usize = usize::MAX;
@@ -88,8 +89,9 @@ pub struct Machine {
     // ===== タイマ (ホストが 60Hz で更新) =====
     pub frames: u16,
 
-    // ===== I/O 状態 (ホストが LED 枠線色決定で読む) =====
-    pub is_led_on: bool,
+    // ===== 端子 (ホストが読み書きする) =====
+    /// 端子の入出力。LED も端子の 1 つなので、点灯は [`Machine::is_led_on`] で読む。
+    pub pins: Pins,
 
     // ===== サウンド出力 (UI/Audio スレッド連携) =====
     /// 現在の周波数 (Hz)。0 なら無音。
@@ -297,7 +299,7 @@ impl Machine {
             frames: 0,
             rnd_state: [123456789, 362436069, 521288629, 88675123],
 
-            is_led_on: false,
+            pins: Pins::default(),
             last_file_slot: 0,
 
             current_tone_hz: 0.0,
@@ -494,7 +496,9 @@ impl Machine {
         let is_capturing = self.output_log.is_some();
         // 指で押しているボタンは、電源を入れ直しても押されたまま。
         let is_button_pressed = self.is_button_pressed;
+        let pins = self.pins.rebooted();
         *self = Self::new();
+        self.pins = pins;
         self.storage = storage;
         self.http_client = http_client;
         self.http_next_id = http_next_id;
@@ -702,6 +706,11 @@ impl Machine {
     /// 解放イベントを取りこぼしてキーが押しっぱなしになるのを防ぐ)。
     pub fn key_clear_down(&mut self) {
         self.keys_down = [false; 256];
+    }
+
+    /// LED が点いているか。
+    pub fn is_led_on(&self) -> bool {
+        self.pins.is_led_on()
     }
 
     /// BTN(n): キーボードを実機ボタンの代用にする。

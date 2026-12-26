@@ -8,6 +8,7 @@ mod common;
 mod coverage;
 mod driver;
 pub mod editor_flow;
+mod lamps;
 mod maze;
 mod memory;
 pub mod selftest;

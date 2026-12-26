@@ -162,7 +162,7 @@ impl IchigoCrateRunner {
     /// LED が点灯中か (`LED 1` で true)。実機 LED の代わりにフロント側が画面枠を
     /// 赤くするなどの表示に使う (枠描画はフロントの責務)。
     pub fn is_led(&self) -> bool {
-        self.session.machine.is_led_on
+        self.session.machine.is_led_on()
     }
 }
 
@@ -247,6 +247,20 @@ impl IchigoCrateRunner {
     #[wasm_bindgen(js_name = "setButton")]
     pub fn set_button(&mut self, is_pressed: bool) {
         self.session.machine.is_button_pressed = is_pressed;
+    }
+
+    /// 端子に外から電圧をかける。`n` は `IN` の番号 (1〜4 = IN1〜4、5〜8 = OUT1〜4、
+    /// 10〜11 = OUT5〜6)。`level` を省くと、何もつないでいない状態に戻す。出力になって
+    /// いる端子では、出力のほうが勝つ。9 (本体のボタン) は `setButton` で扱う。
+    #[wasm_bindgen(js_name = "setInput")]
+    pub fn set_input(&mut self, n: usize, level: Option<bool>) {
+        self.session.machine.pins.set_input(n, level);
+    }
+
+    /// 端子が出している 0 / 1。`port` は `OUT` の番号 (1〜6 = OUT1〜6、7 = LED、
+    /// 8〜11 = IN1〜4)。入力になっている端子と、無い番号は `undefined`。
+    pub fn output(&self, port: usize) -> Option<bool> {
+        self.session.machine.pins.output(port)
     }
 
     /// 鳴っている音の高さ (Hz)。鳴っていなければ 0。音を出すのはフロントエンドの役目で、

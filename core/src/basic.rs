@@ -196,6 +196,8 @@ impl Machine {
             TOKEN_WAIT => self.command_wait()?,
             TOKEN_CLT => self.command_clt()?,
             TOKEN_LED => self.command_led()?,
+            TOKEN_OUT => self.command_out()?,
+            TOKEN_CLO => self.command_clo()?,
             TOKEN_RENUM => self.command_renum()?,
             TOKEN_SCROLL => self.command_scroll()?,
             TOKEN_VIDEO => self.command_video()?,

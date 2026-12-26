@@ -2,7 +2,7 @@
 //!
 //! - 言語: 日本語フォント版 (LANG_JP)
 //! - バージョン: 1.4.3 ベース
-//! - 非対応: GPIO/アナログ入力 (OUT/CLO/IN/ANA)、USR、IoT 拡張、FLASH 保存
+//! - 非対応: アナログ入力と PWM (ANA/PWM)、USR、IoT 拡張、FLASH 保存
 
 #![deny(unsafe_code)]
 
@@ -14,6 +14,7 @@ pub mod keymap;
 pub mod machine;
 pub mod net;
 pub mod paste;
+pub mod pins;
 pub mod psg;
 pub mod ram;
 pub mod render;
